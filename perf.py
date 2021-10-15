@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+Created on Sat Aug 28 13:41:42 2021
+
+@author: armin
+"""
+
+from detector import SSD
+from time import perf_counter_ns as time
+#from time import process_time_ns as time
+from statistics import median, mean
+
+from torch.backends import cudnn
+
+
+class PerfDetector(SSD):
+    def __init__(self, precision='fp32', accelerate=True, count=10):
+        # config backends for benchmarking
+        if accelerate: cudnn.benchmark = accelerate
+
+        super().__init__(precision, accelerate)
+        self.count = max(1,count)
+        self.stats={'frames':0, 'prep':[], 'net':[], 'dec':[]}
+
+    def cleanup(self, frames=0):
+        self.stats['prep'].clear()
+        self.stats['net'].clear()
+        self.stats['dec'].clear()
+        self.stats['frames'] = frames
+
+    def process(self, uris, treshold=0.4):
+        self.cleanup(len(uris))
+
+        # perform a warmup execution to force lazy-initialisation:
+        super().process(uris, treshold)
+
+        # collect timings
+        for i in range(self.count):
+            t0 = time()
+
+            _, tensor = self.prepare(uris)
+            t1 = time()
+
+            detections = self.classify(tensor)
+            t2 = time()
+
+            self.decode(detections, treshold)
+            t3 = time()
+
+            # calculate ms of steps
+            p, n, c = (t1-t0)/1000000, (t2-t1)/1000000, (t3-t2)/1000000
+            self.stats['prep'].append(p)
+            self.stats['net'].append(n)
+            self.stats['dec'].append(c)
+            print(f"Perf run {i+1} of {self.count}: {round(p+n+c, 2)} ms.")
+
+
+    def printstats(self, p=2):
+        frames, prep, net, dec = self.stats.values()
+        prepx = mean(prep)/frames
+        prepy = median(prep)/frames
+        netx = mean(net)/frames
+        nety = median(net)/frames
+        decx = mean(dec)/frames
+        decy = median(dec)/frames
+
+        processx = netx+decx
+        processy = nety+decy
+        totalx = prepx+processx
+        totaly = prepy+processy
+
+        output = \
+f"""
+Execution statistics: median/mean for {frames} images, {self.count} times.
+---------------------------------------------------
+
+total: {round(totaly,p)} / {round(totalx,p)} ms.
+---------------------------------------------------
+
+    preparation  : {round(prepy,p)} / {round(prepx,p)} ms.
+
+    processing:
+    frametime    : {round(processy,p)} / {round(processx,p)} ms.
+    FPS          : {round(1000/processy,p)} / {round(1000/processx,p)}
+---------------------------------------------------
+
+        network:
+        frametime    : {round(nety,p)} / {round(netx,p)} ms.
+        FPS          : {round(1000/nety,p)} / {round(1000/netx,p)}
+
+        decoding:
+        frametime    : {round(decy,p)} / {round(decx,p)} ms.
+        FPS          : {round(1000/decy,p)} / {round(1000/decx,p)}
+---------------------------------------------------
+"""
+        print(output)
