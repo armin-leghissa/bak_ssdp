@@ -10,11 +10,13 @@ Created on Sat Aug 28 13:42:10 2021
 import os
 import os.path as p
 
+import env
+
 from matplotlib import pyplot as plt
 from matplotlib import patches
 
-from detector import SSD
-from perf import PerfDetector
+from detectors.simple import SSD
+from detectors.perf import PerfDetector
 
 
 def show_results(images, results, labels):
@@ -40,8 +42,15 @@ def show_results(images, results, labels):
             )
     plt.show()
 
-def classify(ssd, location, treshold=0.4):
-    uris = [p.join(location, f) for f in os.listdir(location)]
+
+def classify(ssd, location=env.TEST_DATA1, treshold=0.4):
+    if os.path.isfile(location):
+        uris = [location]
+    elif os.path.isdir(location):
+        uris = [p.join(location, f) for f in os.listdir(location)]
+    else:
+        print("Error: Not a valid location: \"{location}\"")
+        return -1
 
     if isinstance(ssd, PerfDetector):
         ssd.process(uris, treshold)

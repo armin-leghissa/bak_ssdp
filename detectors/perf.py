@@ -6,7 +6,7 @@ Created on Sat Aug 28 13:41:42 2021
 @author: armin
 """
 
-from detector import SSD
+from detectors.simple import SSD
 from time import perf_counter_ns as time
 #from time import process_time_ns as time
 from statistics import median, mean
