@@ -22,7 +22,6 @@ import random
 import itertools
 import torch.nn.functional as F
 import json
-import time
 import bz2
 import pickle
 from math import sqrt
@@ -222,9 +221,7 @@ class Encoder(object):
 
 
 class DefaultBoxes(object):
-    def __init__(self, fig_size, feat_size, steps, scales, aspect_ratios, \
-                       scale_xy=0.1, scale_wh=0.2):
-
+    def __init__(self, fig_size, feat_size, steps, scales, aspect_ratios, scale_xy=0.1, scale_wh=0.2):
         self.feat_size = feat_size
         self.fig_size = fig_size
 
@@ -472,7 +469,7 @@ class COCODetection(data.Dataset):
 
         self.label_map = {}
         self.label_info = {}
-        start_time = time.time()
+
         # 0 stand for the background
         cnt = 0
         self.label_info[cnt] = "background"
@@ -492,7 +489,7 @@ class COCODetection(data.Dataset):
         # read bboxes
         for bboxes in self.data["annotations"]:
             img_id = bboxes["image_id"]
-            category_id = bboxes["category_id"]
+            #category_id = bboxes["category_id"]
             bbox = bboxes["bbox"]
             bbox_label = self.label_map[bboxes["category_id"]]
             self.images[img_id][2].append((bbox, bbox_label))
@@ -587,9 +584,7 @@ def draw_patches(img, bboxes, labels, order="xywh", label_map={}):
     ax = plt.gca()
     for (cx, cy, w, h), label in zip(bboxes, labels):
         if label == "background": continue
-        ax.add_patch(patches.Rectangle((cx-0.5*w, cy-0.5*h),
-                                        w, h, fill=False, color="r"))
+        ax.add_patch(patches.Rectangle((cx-0.5*w, cy-0.5*h), w, h, fill=False, color="r"))
         bbox_props = dict(boxstyle="round", fc="y", ec="0.5", alpha=0.3)
         ax.text(cx-0.5*w, cy-0.5*h, label, ha="center", va="center", size=15, bbox=bbox_props)
     plt.show()
-
