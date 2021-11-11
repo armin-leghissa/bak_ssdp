@@ -15,7 +15,8 @@ import env
 from matplotlib import pyplot as plt
 from matplotlib import patches
 
-from detectors.simple import SSD
+#from detectors.simple import SSD
+from detectors.ssd import DetectorSSD
 from detectors.perf import PerfDetector
 
 
@@ -33,12 +34,13 @@ def show_results(images, results, labels):
         for i, box in enumerate(boxes):
             l,b,r,t = box
             x,y,w,h = [val*300 for val in [l,b,r-l, t-b]]
-            rect = patches.Rectangle((x,y), w, h, linewidth=2, edgecolor='g', facecolor='none')
+            rect = patches.Rectangle((x,y), w, h, linewidth=1, zorder=10, edgecolor='#00ff00', facecolor='none')
             ax.add_patch(rect)
             ax.text(
-                x,y,
+                x+5,y-7,
                 '{} {:.0f}%'.format(labels[classes[i]-1], confidences[i]*100),
-                bbox=dict(facecolor='white', alpha=0.5)
+                color="white",
+                bbox=dict(facecolor='green', edgecolor="none", alpha=0.3)
             )
     plt.show()
 
@@ -49,12 +51,9 @@ def classify(ssd, location=env.TEST_DATA1, treshold=0.4):
     elif os.path.isdir(location):
         uris = [p.join(location, f) for f in os.listdir(location)]
     else:
-        print("Error: Not a valid location: \"{location}\"")
+        print(f"Error: Not a valid location: \"{location}\"")
         return -1
 
-    if isinstance(ssd, PerfDetector):
-        ssd.process(uris, treshold)
-        ssd.printstats()
-    elif isinstance(ssd, SSD):
-        inputs, results = ssd.process(uris, treshold)
-        show_results(inputs, results, ssd.classlabels)
+    inputs, results = ssd.process(uris, treshold)
+    if isinstance(ssd, PerfDetector): ssd.printstats()
+    show_results(inputs, results, ssd.labels())

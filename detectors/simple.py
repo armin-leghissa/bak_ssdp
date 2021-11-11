@@ -18,11 +18,15 @@ class SSD(Detector):
     Simple detector example using the torchhub resources.
     Because we don't have acces to the internals of the components, control is rather limited.
     """
-    def __init__(self, precision='fp32', accelerate=True):
-        super().__init__(precision, accelerate)
+
+    classlabels = None
+
+    def __init__(self, precision='fp32', accelerated=True):
+        super().__init__(precision, accelerated)
 
         # load model (the NVIDIA-SSD-300) and class labels
-        self.classlabels = utils.get_coco_object_dictionary()
+        if not SSD.classlabels: SSD.classlabels = utils.get_coco_object_dictionary()
+
         self.model = model = torch.hub.load(
             'NVIDIA/DeepLearningExamples:torchhub',
             'nvidia_ssd',
@@ -30,9 +34,12 @@ class SSD(Detector):
         )
 
         # configure model
-        if accelerate: model.to('cuda')
+        if accelerated: model.to('cuda')
         else: model.to('cpu')
         model.eval()
+
+    def labels(self):
+        return SSD.classlabels
 
     def prepare(self, uris):
         inputs = [utils.prepare_input(uri) for uri in uris]

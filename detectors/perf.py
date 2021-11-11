@@ -6,7 +6,7 @@ Created on Sat Aug 28 13:41:42 2021
 @author: armin
 """
 
-from detectors.simple import SSD
+from detectors.base import ProxyDetector
 from time import perf_counter_ns as time
 #from time import process_time_ns as time
 from statistics import median, mean
@@ -14,12 +14,12 @@ from statistics import median, mean
 from torch.backends import cudnn
 
 
-class PerfDetector(SSD):
-    def __init__(self, precision='fp32', accelerate=True, count=10):
-        # config backends for benchmarking
-        if accelerate: cudnn.benchmark = accelerate
+class PerfDetector(ProxyDetector):
+    def __init__(self, detector, count=10):
+        super().__init__(detector)
+        # config backends for benchmarking accordingly
+        cudnn.benchmark = detector.accelerated
 
-        super().__init__(precision, accelerate)
         self.count = max(1,count)
         self.stats={'frames':0, 'prep':[], 'net':[], 'dec':[]}
 
@@ -33,7 +33,7 @@ class PerfDetector(SSD):
         self.cleanup(len(uris))
 
         # perform a warmup execution to force lazy-initialisation:
-        super().process(uris, treshold)
+        inputs, results = super().process(uris, treshold)
 
         # collect timings
         for i in range(self.count):
@@ -54,6 +54,8 @@ class PerfDetector(SSD):
             self.stats['net'].append(n)
             self.stats['dec'].append(c)
             print(f"Perf run {i+1} of {self.count}: {round(p+n+c, 2)} ms.")
+
+        return inputs, results
 
 
     def printstats(self, p=2):
