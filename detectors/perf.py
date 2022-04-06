@@ -12,6 +12,7 @@ from time import perf_counter_ns as time
 from statistics import median, mean
 
 from torch.backends import cudnn
+from torch.cuda import synchronize
 
 
 class PerfDetector(ProxyDetector):
@@ -31,6 +32,7 @@ class PerfDetector(ProxyDetector):
 
     def process(self, uris, treshold=0.4):
         self.cleanup(len(uris))
+        accelerated = self.detector.accelerated
 
         # perform a warmup execution to force lazy-initialisation:
         inputs, results = super().process(uris, treshold)
@@ -40,12 +42,15 @@ class PerfDetector(ProxyDetector):
             t0 = time()
 
             _, tensor = self.prepare(uris)
+            if accelerated: synchronize()
             t1 = time()
 
             detections = self.classify(tensor)
+            if accelerated: synchronize()
             t2 = time()
 
             self.decode(detections, treshold)
+            if accelerated: synchronize()
             t3 = time()
 
             # calculate ms of steps
@@ -66,34 +71,26 @@ class PerfDetector(ProxyDetector):
         nety = median(net)/frames
         decx = mean(dec)/frames
         decy = median(dec)/frames
-
-        processx = netx+decx
-        processy = nety+decy
-        totalx = prepx+processx
-        totaly = prepy+processy
-
+        totalx = prepx+netx+decx
+        totaly = prepy+nety+decy
         output = \
 f"""
 Execution statistics: median/mean for {frames} images, {self.count} times.
 ---------------------------------------------------
 
-total: {round(totaly,p)} / {round(totalx,p)} ms.
+total:         {round(totaly,p):>6} / {round(totalx,p):>6} ms.
 ---------------------------------------------------
+prepare:
+frametime    : {round(prepy,p):>6} / {round(prepx,p):>6} ms.
+FPS          : {round(1000/prepy,p):>6} / {round(1000/prepx,p):>6}
 
-    preparation  : {round(prepy,p)} / {round(prepx,p)} ms.
+network:
+frametime    : {round(nety,p):>6} / {round(netx,p):>6} ms.
+FPS          : {round(1000/nety,p):>6} / {round(1000/netx,p):>6}
 
-    processing:
-    frametime    : {round(processy,p)} / {round(processx,p)} ms.
-    FPS          : {round(1000/processy,p)} / {round(1000/processx,p)}
----------------------------------------------------
-
-        network:
-        frametime    : {round(nety,p)} / {round(netx,p)} ms.
-        FPS          : {round(1000/nety,p)} / {round(1000/netx,p)}
-
-        decoding:
-        frametime    : {round(decy,p)} / {round(decx,p)} ms.
-        FPS          : {round(1000/decy,p)} / {round(1000/decx,p)}
+decoding:
+frametime    : {round(decy,p):>6} / {round(decx,p):>6} ms.
+FPS          : {round(1000/decy,p):>6} / {round(1000/decx,p):>6}
 ---------------------------------------------------
 """
         print(output)

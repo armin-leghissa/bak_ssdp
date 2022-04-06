@@ -17,7 +17,14 @@ SSD300_ORIGINAL=MODELPATH/"nvidia_ssdpyt_amp_200703.pt"
 SSD300_TEST=MODELPATH/"nvidia_ssd_testing.pt"
 SSD300_PEDESTRIAN=MODELPATH/"nvidia_ssd_pedestrian.pt"
 
-# test data locations
+# experimental models
+SDD_SIMPLE=MODELPATH/"sdd_simple.pt"
+SDD_AUGMENT1=MODELPATH/"sdd_augment1.pt"
+SDD_AUGMENT2=MODELPATH/"sdd_augment2.pt"
+
+# data locations
 DLPATH=Path("/home/armin/Downloads")
-TEST_DATA1=DLPATH/"batch1"
-TEST_DATA2=DLPATH/"batch2"
+DATA_NUMBERS=DLPATH/"numbers"
+DATA_1TEST=DLPATH/"batch1"
+DATA_2TEST=DLPATH/"batch2"
+DATA_MNIST=DLPATH/"mnist"

@@ -45,7 +45,7 @@ def show_results(images, results, labels):
     plt.show()
 
 
-def classify(ssd, location=env.TEST_DATA1, treshold=0.4):
+def classify(ssd, location=env.DATA_1TEST, treshold=0.4):
     if os.path.isfile(location):
         uris = [location]
     elif os.path.isdir(location):

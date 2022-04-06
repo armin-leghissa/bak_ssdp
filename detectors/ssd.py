@@ -7,10 +7,9 @@ Created on Sat Oct 16 16:46:22 2021
 """
 
 from detectors.base import Detector
-from src.model import SSD300, ResNet
-from src.utils import dboxes300_coco, Encoder
-
-from dle.inference import prepare_input
+from original.src.model import SSD300, ResNet
+from original.src.utils import dboxes300_coco, Encoder
+from original.dle.inference import prepare_input
 
 import env
 import torch
