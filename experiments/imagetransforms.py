@@ -8,6 +8,7 @@ Created on Wed Mar 23 18:09:55 2022
 
 import env
 from data.simple import FolderSet
+from util import visual
 
 import torch
 from torch import nn
@@ -15,7 +16,6 @@ from torch.utils.data import DataLoader
 from torchvision import transforms as T
 
 from time import perf_counter_ns as time
-from matplotlib import pyplot as plot
 from experiments.utils import imgprintn
 
 
@@ -112,16 +112,7 @@ def plotStats():
     xs = list(range(1, 16))
     cpu, gpu = generateStats(xs, 5, tenTransform)
     cpu1, gpu1 = generateStats(xs, 5, jitTransform)
-    fig, ax = plot.subplots()
-    plot.plot(xs, cpu, label='cpu')
-    plot.plot(xs, cpu1, label='ts+cpu')
-    plot.plot(xs, gpu, label='gpu')
-    plot.plot(xs, gpu1, label='ts+gpu')
-    ax.set_xlabel("batch size (n)")
-    ax.set_ylabel("processing time (ms)")
-    plot.legend()
-    plot.grid()
-    plot.show()
+    visual.plotValues(xs, (cpu, 'cpu'), (cpu1, 'ts+cpu'), (gpu,'gpu'), (gpu1, 'ts+gpu'), xlab="batch size (n)", ylab="processing time (ms)")
     tabularize(xs)
     tabularize(round(x, 2) for x in cpu)
     tabularize(round(x, 2) for x in cpu1)

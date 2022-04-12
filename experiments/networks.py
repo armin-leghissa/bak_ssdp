@@ -172,7 +172,7 @@ class SDDManager():
         print(f"  Accuracy: {(100*ncorrect):>0.1f}%, Avg loss: {loss:>8f} \n")
         return ncorrect
 
-    def trainAndTest(self, trainset, testset):
+    def trainAndTestStat(self, trainset, testset):
         bs = self.params.bs
         ep = self.params.epochs
         losses = []
@@ -186,7 +186,7 @@ class SDDManager():
 
         return list(range(1, ep+1)), losses, accuracies
 
-    def trainAndTest2(self, trainset, testset):
+    def trainAndTest(self, trainset, testset):
         bs = self.params.bs
         ep = self.params.epochs
         w = os.cpu_count()

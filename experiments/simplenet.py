@@ -9,7 +9,8 @@ Created on Tue Mar 22 19:09:34 2022
 import env
 
 from experiments.networks import SDDManager, SDDParams, SDDDetector, TConvert, SDD2
-from util.visual import imgprint
+from util.visual import imgprint, plotTrainStats
+from util.timing import PTimer, Precision
 from data.simple import FolderSet2 as FolderSet
 
 import torch
@@ -78,14 +79,24 @@ detector2 = SDDDetector(env.SDD_AUGMENT2, net=SDD2(), preprocess=evalTrans)
 loader1  = DataLoader(dtest, batch_size=4, pin_memory=True, shuffle=True, num_workers=8)
 loader2 = DataLoader(customdata, batch_size=4, pin_memory=True, shuffle=True, num_workers=8)
 
+
 def trainNetwork():
     print("training with augmentation")
     t = time()
-    managera.trainAndTest2(dtrain, dtest)
+    managera.trainAndTest(dtrain, dtest)
     torch.cuda.synchronize()
     t = (time()-t)/1e9
     print(f"Elapsed time: {round(t, 3)}s.")
     managera.save(env.SDD_AUGMENT2)
+
+
+def trainWithStatistics(save=False):
+    duration = PTimer(precision=Precision.s)
+    xs, losses, accuracies = managera.trainAndTestStat(dtrain, dtest)
+    print(f"Elapsed time: {duration}.")
+    plotTrainStats(xs, [(losses, accuracies)], title="Training Loss")
+    if save: managera.save(env.SDD_AUGMENT2)
+
 
 def detectImages(detector=detector1, loader=loader1):
     t0 = time()
@@ -103,9 +114,11 @@ def detectImages(detector=detector1, loader=loader1):
         img = batch[i]
         imgprint(img, l, c)
 
+
 def imageAndLabel(idx, data=dtrain):
     img, label = data[idx]
     return img.squeeze(), label
+
 
 def printImage(idx):
     i, l = dtrain[idx]
