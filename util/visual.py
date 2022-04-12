@@ -37,3 +37,64 @@ def imgprint(img, label, conf=1.0, cmap=None):
     plot.imshow(img)
     if cmap: plot.set_cmap(cmap)
     plot.show()
+
+
+def plotValues(xs, *ys, xlab=None, ylab=None, title=None):
+    """
+    Generic plot arbitrary number of graphs on one diagram.
+
+    Parameters
+    ----------
+    xs : list
+        X axis.
+    *ys : list
+        Tuples of graph values and labels.
+    xlab : str, optional
+        Label for x axis. The default is None.
+    ylab : str, optional
+        Label for y axis. The default is None.
+    title : str, optional
+        Main title. The default is None.
+    """
+    fig, ax = plot.subplots()
+    for y in ys:
+        plot.plot(xs, y[0], label=y[1])
+    if xlab: ax.set_xlabel(xlab)
+    if ylab: ax.set_ylabel(ylab)
+    if title: ax.set_title(title)
+    plot.legend()
+    plot.grid()
+    plot.show()
+
+
+def plotTrainStats(xs, stats, labels=None, title=None, inline=False):
+    """
+    Print training stats for an arbitrary number of training runs.
+    Each training run consists of an array of losses and accuracies against epochs.
+
+    Parameters
+    ----------
+    xs : list
+        Epochs on x axis.
+    stats : list
+        Tuples of losses and accuracies.
+    labels : list, optional
+        List of labels. The default is None.
+    title : str, optional
+        Main title. The default is None.
+    inline : bool, optional
+        Whether to show labels in a line or in a column. The default is False.
+    """
+    fig, (ax0, ax1) = plot.subplots(2, 1, sharex=True)
+    for (loss, acc) in stats:
+        ax0.plot(xs, loss)
+        ax1.plot(xs, acc)
+    ax0.set_ylabel("Loss")
+    ax1.set_ylabel("Accuracy")
+    ax1.set_xlabel("Epochs")
+    ax0.grid()
+    ax1.grid()
+    if labels: ax0.legend(labels=labels, loc='upper right', ncol=(len(stats) if inline else 1))
+    if title: plot.suptitle(title)
+    plot.subplots_adjust(hspace=.1)
+    plot.show()
