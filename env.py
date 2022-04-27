@@ -21,10 +21,14 @@ SSD300_PEDESTRIAN=MODELPATH/"nvidia_ssd_pedestrian.pt"
 SDD_SIMPLE=MODELPATH/"sdd_simple.pt"
 SDD_AUGMENT1=MODELPATH/"sdd_augment1.pt"
 SDD_AUGMENT2=MODELPATH/"sdd_augment2.pt"
+SDD_FASHION1=MODELPATH/"sdd_fashion1.pt"
+SDD_FASHION2=MODELPATH/"sdd_fashion2.pt"
 
 # data locations
 DLPATH=Path("/home/armin/Downloads")
 DATA_NUMBERS=DLPATH/"numbers"
 DATA_1TEST=DLPATH/"batch1"
 DATA_2TEST=DLPATH/"batch2"
+
 DATA_MNIST=DLPATH/"mnist"
+DATA_FashionMNIST=DLPATH/"fashion"
