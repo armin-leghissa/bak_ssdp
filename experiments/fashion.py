@@ -14,7 +14,9 @@ from util.timing import PTimer, Precision
 
 import torch
 
-from torch import nn#, jit
+from torch import nn
+
+from statistics import mean, median
 
 #from torch.utils.data import DataLoader
 from torchvision import datasets
@@ -33,10 +35,17 @@ trainTrans = nn.Sequential(
     T.Normalize((0.5, ), (0.5, )),
 )
 
-evalTrans = nn.Sequential(
+# for mnist images (already grayscale)
+evalTrans1 = nn.Sequential(
+    en.TConvert(device=torch.device('cuda')),
+    T.Normalize((0.5, ), (0.5, )),
+)
+
+# for arbitrary images
+evalTrans2 = nn.Sequential(
     en.TConvert(device=torch.device('cuda')),
     T.Grayscale(1),
-    #T.Normalize((0.5, ), (0.5, )),
+    T.Normalize((0.5, ), (0.5, )),
 )
 
 ttrans = en.TConvert(dtype=torch.uint8)
@@ -127,6 +136,44 @@ def trainWithStatistics():
         [f"-n-d {ac(a1)}%, {t1}s", f"-n+d {ac(a2)}%, {t2}s", f"+n-d {ac(a3)}%, {t3}s", f"+n+d {ac(a4)}%, {t4}s"],
         title=f"FC400 norm., dropout, bs={p.bs}, epochs={p.epochs}",
     )
+
+
+def testDetector(detector=en.SDDDetector(env.SDD_FASHION1, net=en.Fashion1D(), preprocess=evalTrans1), warmup=5):
+    print("Performing warmup...")
+    for i in range(warmup):
+        img, _ = dtest[i]
+        detector.run(img)
+
+    print("Detector test. Exit by entering 'q'.")
+    while True:
+        line = input("detector > ")
+        if line == "q":
+            print("Bye.")
+            break
+        else:
+            idx = int(line)
+            print(f"Processing image #{idx}...")
+            classifyImage(detector, idx)
+
+
+def benchmarkDetector(detector=en.SDDDetector(env.SDD_FASHION1, net=en.Fashion1D(), preprocess=evalTrans1), warmup=5):
+    # warmup
+    for i in range(warmup):
+        img, _ = dtest[i]
+        detector.run(img)
+
+    # benchmark
+    durations = list()
+    duration = PTimer(precision=Precision.ms)
+    for img, _ in dtest:
+        duration.begin()
+        detector.run(img)
+        durations.append(duration.get())
+
+    # conclusion
+    lmean = mean(durations)
+    lmedi = median(durations)
+    print(f"Detection speed:\n\tmean:   {lmean:.3f}ms\n\tmedian: {lmedi:.3f}ms")
 
 
 def classifyImage(detector, idx):
