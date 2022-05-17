@@ -9,14 +9,11 @@ and at the JSS Science and Technology University (India).
 """
 
 
-from util.timing import Timer
-
 import csv
+import pickle
 
 from pathlib import Path
 from sortedcontainers import SortedDict, SortedList
-#from concurrent.futures import ThreadPoolExecutor
-#from threading import Lock
 
 from torch import tensor, cat, float32, uint8
 from torch.utils.data import Dataset
@@ -129,19 +126,28 @@ class PDESTRE(Dataset):
         self.rootdir = root = Path(rootdir)
         self.video = root/'videos'
         self.annot = root/'annotation'
+        self.serial= self.annot.with_suffix('.pkl')
         self.transform = transform
-        duration = Timer()
+
         self.tracks=SortedList((f.name for f in self.annot.iterdir()))
-        print(f"duration tracks: {duration}")
         self.readers=dict()
         self.frames = SortedDict()
 
-        for ti, tn in enumerate(self.tracks):
-            self._load_track(ti, tn)
+        self._deserialize_data()
+        self._serialize_data()
 
-        print(f"duration data: {duration}")
+    def _deserialize_data(self):
+        if self.serial.exists():
+            with self.serial.open('rb') as file:
+                self.frames = pickle.load(file)
+        else:
+            for ti, tn in enumerate(self.tracks):
+                self._load_track(ti, tn)
 
-        # TODO cache datastructures (pickle)
+    def _serialize_data(self):
+        if not self.serial.exists():
+            with self.serial.open('wb') as file:
+                pickle.dump(self.frames, file)
 
     def _load_track(self, ti, tn):
         with (self.annot/tn).open(mode='r') as file:
