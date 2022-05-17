@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+Created on Thu May 12 19:51:59 2022
+
+@author: armin
+"""
+
+import env
+from data.pdestre import F
+
+import csv
+import h5py
+import ffmpeg
+import numpy as np
+
+from itertools import accumulate
+from sortedcontainers import SortedSet, SortedDict
+
+annotations = env.DATA_PDESTRE/'annotation'
+videos      = env.DATA_PDESTRE/'videos'
+hdf5        = env.DATA_PDESTRE/'annotation.hdf5'
+
+
+def parseTracks():
+    """
+    Parse annotations directory for all annotation files.
+    """
+    h5db = h5py.File(hdf5, "w")
+    videos = h5db.create_group('videos', track_order=True)
+    accframes = []
+
+    for trackfile in SortedSet((f for f in annotations.iterdir())):
+        with trackfile.open(mode='r') as file:
+            data = csv.reader(file)
+            tname = trackfile.stem
+
+            # create group for each track
+            track = videos.create_group(tname)
+            nframes, size = parseTrack(track, data, tname)
+            print(f"Parsed {tname}, size={size}.")
+
+            if accframes: accframes.append(accframes[-1]+nframes)
+            else: accframes.append(nframes)
+
+    h5db.create_dataset("accframes", dtype=np.uint32, data=accframes, compression="gzip", compression_opts=9)
+    h5db.close()
+
+
+def parseTrack(track, data, tname):
+    """
+    Parse content of one track or annotation file, respectively.
+    """
+    frames = SortedDict()
+    bboxes  = []
+    classes = []
+
+    # grab corresponding video meta data
+    meta = ffmpeg.probe((videos/tname).with_suffix('.MP4'), select_streams="v")['streams'][0]
+    size = np.array([meta['width'], meta['height']], dtype=np.float32)
+    del meta
+
+    # each row is a frame annotation
+    for row in data:
+        # ltwh format
+        frame = int(row[F.frame])
+        cvector = (int(row[F.gender]),int(row[F.age]),int(row[F.body]))
+        bvector = np.fromiter((float(x) for x in row[F.x:F.h+1]), dtype=np.float32)
+        # ltrb = p1p2 format, needed by SSD
+        bvector[2:]+=bvector[:2]
+        # make relative box coords, so we can utilize different video sizes
+        bvector[:2]/=size
+        bvector[2:]/=size
+        frames.setdefault(frame, 0)
+        frames[frame]+=1
+        bboxes.append(bvector)
+        classes.append(cvector)
+
+    nframes = len(frames)
+    accframes = list(zip(frames.keys(), accumulate(frames.values())))
+
+    # write collected data to track group
+    track.attrs.create('nframes', nframes, dtype=np.uint16)
+    track.create_dataset('boxes', dtype=np.float32, data=bboxes, compression="gzip", compression_opts=9)
+    track.create_dataset('classes', dtype=np.uint8, data=classes, compression="gzip", compression_opts=9)
+    track.create_dataset('frames', dtype=np.uint32, data=accframes, compression="gzip", compression_opts=9)
+    return nframes, tuple(size.astype(np.uint32))
+
+
+def main():
+    #h5py.get_config().track_order = True
+    parseTracks()
+
+if __name__=="__main__":
+    main()
