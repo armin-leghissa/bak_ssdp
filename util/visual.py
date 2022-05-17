@@ -10,6 +10,7 @@ Created on Tue Apr  5 18:39:06 2022
 import torch
 from torchvision import transforms as T
 from matplotlib import pyplot as plot
+from matplotlib import patches
 
 
 tensor2Img = T.ToPILImage()
@@ -36,6 +37,47 @@ def imgprint(img, label, conf=1.0, cmap=None):
     ax.set_title(f"{label}  ({round(conf*100)}%)")
     plot.imshow(img)
     if cmap: plot.set_cmap(cmap)
+    plot.show()
+
+
+def plotBBoxes(image, results, labels):
+    fig, ax = plot.subplots()
+    image = ensureImage(image) # makes PIL-Image
+    ax.imshow(image)
+    #isize = torch.tensor(image.size)
+
+    if len(results) == 3:
+        boxes, classes, confidences = results
+    else:
+        (boxes, classes), confidences = results, None
+
+    for i, box in enumerate(boxes):
+        if confidences:
+            conf = confidences[i]*100
+            label = f"{labels[classes[i]]} {conf:.0f}"
+        else:
+            label = f"{labels[classes[i]]}"
+
+        # box[:2]*=isize
+        # box[2:]*=isize
+        box[2:]-=box[:2] # from ltrb to xywh
+        x,y,w,h = box.tolist()
+
+        rect = patches.Rectangle(
+            (x,y), w, h,
+            linewidth=1,
+            zorder=10,
+            edgecolor='#00ff00',
+            facecolor='none'
+        )
+        ax.add_patch(rect)
+        ax.text(
+            x+2, y-2, label,
+            va='bottom',
+            fontsize=8,
+            color="white",
+            bbox=dict(facecolor='green', edgecolor="none", alpha=0.4, pad=1)
+        )
     plot.show()
 
 
