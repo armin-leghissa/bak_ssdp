@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+Created on Sun May  8 15:47:42 2022
+P-Destre dataset utilities and classes.
+The P-DESTRE dataset is the result of a joint effort from researchers at the University of Beira Interior (Portugal)
+and at the JSS Science and Technology University (India).
+@author: armin
+"""
+
+
+from util.timing import Timer
+
+import csv
+
+from pathlib import Path
+from sortedcontainers import SortedDict, SortedList
+#from concurrent.futures import ThreadPoolExecutor
+#from threading import Lock
+
+from torch import tensor, cat, float32, uint8
+from torch.utils.data import Dataset
+from torchvision import io, set_video_backend
+
+
+# we want to utilize ffmpeg backend.
+set_video_backend('video_reader')
+
+class F:
+    """
+    Encoding of a subset of the data fields according the dataset wbebsite.
+    See: http://p-destre.di.ubi.pt/download.html
+    """
+    frame=0
+    x, y, w, h = 2, 3, 4, 5
+    gender=10
+    age=11
+    height=12
+    body=13
+    ethnicity=14
+    accessories=24
+    action=25
+
+class K:
+    gender=0
+    age=1
+    height=2
+    body=3
+    ethnicity=4
+    action=5
+    accessories=6
+
+class L:
+    """
+    Encoding of a subset of labels according the dataset wbebsite.
+    See: http://p-destre.di.ubi.pt/download.html
+    """
+
+    gender=(
+        'male',
+        'female',
+        'unknown'
+    )
+    age=(
+        '0-11',
+        '12-17',
+        '18-24',
+        '25-34',
+        '35-44',
+        '45-54',
+        '55-64',
+        '>65',
+        'unknown'
+    )
+    height=(
+        'child',
+        'short',
+        'medium',
+        'tall',
+        'unknown'
+    )
+    body=(
+        'thin',
+        'medium',
+        'fat',
+        'unknown'
+    )
+    ethnicity=(
+        'white',
+        'black',
+        'asian',
+        'indian',
+        'unknown'
+    )
+    action=(
+        'walking',
+        'running',
+        'standing',
+        'sitting',
+        'cycling',
+        'exercising',
+        'petting',
+        'talking over phone',
+        'leaving bag',
+        'fall',
+        'fighting',
+        'dating',
+        'offending',
+        'trading'
+    )
+    accessories=(
+        'bag',
+        'backpack bag',
+        'rolling bag',
+        'umbrella',
+        'sport bag',
+        'market bag',
+        'nothing',
+        'unknown'
+    )
+
+class PDESTRE(Dataset):
+    """
+    The P-DESTRE data sets are fully annotated at the frame level,
+    by providing one text file for each video file (with the same name plus the ".txt" extension).
+    """
+
+    def __init__(self, rootdir, transform=None):
+        self.rootdir = root = Path(rootdir)
+        self.video = root/'videos'
+        self.annot = root/'annotation'
+        self.transform = transform
+        duration = Timer()
+        self.tracks=SortedList((f.name for f in self.annot.iterdir()))
+        print(f"duration tracks: {duration}")
+        self.readers=dict()
+        self.frames = SortedDict()
+
+        for ti, tn in enumerate(self.tracks):
+            self._load_track(ti, tn)
+
+        print(f"duration data: {duration}")
+
+        # TODO cache datastructures (pickle)
+
+    def _load_track(self, ti, tn):
+        with (self.annot/tn).open(mode='r') as file:
+            data = csv.reader(file)
+            for row in data:
+                objects = self.frames.setdefault((ti, int(row[F.frame])), [])
+                # ltwh format
+                bvalues = tuple(float(x) for x in row[F.x:F.h+1])
+                cvalues = (int(row[F.gender]),int(row[F.age]),int(row[F.body]))
+                bbox = tensor(bvalues, dtype=float32)
+                clsf = tensor(cvalues, dtype=uint8)
+                # ltrb = p1p2 format
+                bbox[2:]+=bbox[:2]
+
+                if not objects:
+                    objects+=[bbox.unsqueeze(0), clsf.unsqueeze(0)]
+                else:
+                    bb, cc = objects
+                    objects[0] = cat((bb, bbox.unsqueeze(0)))
+                    objects[1] = cat((cc, clsf.unsqueeze(0)))
+
+    def _getVReader(self, ti):
+        reader = self.readers.get(ti, None)
+        if not reader:
+            path = (self.video/self.tracks[ti]).with_suffix('.MP4')
+            # NOTE GPU video reader is currently broken!
+            reader = io.VideoReader(str(path),"video", num_threads=8, device='cpu')
+            self.readers[ti] = reader
+
+        meta = reader.get_metadata()['video']
+        (dur,), (fps,) = meta.values()
+        return reader, dur, fps
+
+    def __len__(self):
+        return len(self.frames)
+
+    def __getitem__(self, index):
+        (ti, fi), objects = self.frames.items()[index]
+        vreader, dur, fps = self._getVReader(ti)
+        pts = fi/fps
+        frame = next(vreader.seek(pts))['data']
+        return frame, objects
+
+    def trackNum(self):
+        return len(self.tracks)
