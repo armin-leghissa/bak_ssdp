@@ -11,8 +11,10 @@ and at the JSS Science and Technology University (India).
 
 import csv
 import pickle
+import h5py
 
 from pathlib import Path
+from bisect import bisect_right as bright
 from sortedcontainers import SortedDict, SortedList
 
 from torch import tensor, cat, float32, uint8
@@ -116,23 +118,53 @@ class L:
         'unknown'
     )
 
-class PDESTRE(Dataset):
+
+class PDESTREI(Dataset):
+    """
+    Interface for PDESTRE datasets.
+    """
+
+    def __init__(self, rootdir, transform, data='videos', annot='annotation'):
+        self.rootdir = root = Path(rootdir)
+        self.video = root/data
+        self.annot = root/annot
+        self.transform = transform
+        self.readers = dict()
+        self.tracks = None
+
+    def _getVReader(self, ti):
+        reader = self.readers.get(ti, None)
+        if not reader:
+            path = (self.video/self.tracks[ti]).with_suffix('.MP4')
+            # NOTE GPU video reader is currently broken!
+            reader = io.VideoReader(str(path),"video", num_threads=8, device='cpu')
+            self.readers[ti] = reader
+
+        meta = reader.get_metadata()['video']
+        (dur,), (fps,) = meta.values()
+        return reader, dur, fps
+
+    def _getVFrame(self, fv, ti):
+        vreader, dur, fps = self._getVReader(ti)
+        # timestamp of the frame before the desired one is needed!
+        pts = (fv-1)/fps
+        return next(vreader.seek(pts))['data']
+
+    def nTracks(self):
+        return len(self.tracks)
+
+
+class PDESTRE(PDESTREI):
     """
     The P-DESTRE data sets are fully annotated at the frame level,
     by providing one text file for each video file (with the same name plus the ".txt" extension).
     """
 
     def __init__(self, rootdir, transform=None):
-        self.rootdir = root = Path(rootdir)
-        self.video = root/'videos'
-        self.annot = root/'annotation'
+        super().__init__(rootdir, transform)
         self.serial= self.annot.with_suffix('.pkl')
-        self.transform = transform
-
         self.tracks=SortedList((f.name for f in self.annot.iterdir()))
-        self.readers=dict()
         self.frames = SortedDict()
-
         self._deserialize_data()
         self._serialize_data()
 
@@ -169,27 +201,39 @@ class PDESTRE(Dataset):
                     objects[0] = cat((bb, bbox.unsqueeze(0)))
                     objects[1] = cat((cc, clsf.unsqueeze(0)))
 
-    def _getVReader(self, ti):
-        reader = self.readers.get(ti, None)
-        if not reader:
-            path = (self.video/self.tracks[ti]).with_suffix('.MP4')
-            # NOTE GPU video reader is currently broken!
-            reader = io.VideoReader(str(path),"video", num_threads=8, device='cpu')
-            self.readers[ti] = reader
-
-        meta = reader.get_metadata()['video']
-        (dur,), (fps,) = meta.values()
-        return reader, dur, fps
-
     def __len__(self):
         return len(self.frames)
 
     def __getitem__(self, index):
         (ti, fi), objects = self.frames.items()[index]
-        vreader, dur, fps = self._getVReader(ti)
-        pts = fi/fps
-        frame = next(vreader.seek(pts))['data']
+        frame = self._getVFrame(fi, ti)
         return frame, objects
 
-    def trackNum(self):
-        return len(self.tracks)
+
+class P5DESTRE(PDESTREI):
+    """
+    The P-DESTRE data sets are fully annotated at the frame level.
+    This is the version for the HDF5 annotation format.
+    """
+
+    def __init__(self, rootdir, transform=None):
+        super().__init__(rootdir, transform, data='videos768', annot='annotation.hdf5')
+        self.h5db = h5db = h5py.File(self.annot, "r")
+        self.tracks = tuple(h5db['videos'].keys())
+        self.accframes = h5db['accframes']
+
+    def __len__(self):
+        return self.accframes[-1]
+
+    def __getitem__(self, index):
+        ti = bright(self.accframes, index)
+        tn = self.tracks[ti]
+        acc = self.accframes[max(ti-1, 0)]
+        fi = (index if (index < acc) else (index - acc))
+        vdata = self.h5db['videos'][tn]
+        fv, end = vdata['frames'][fi]
+        start = (0 if (fi < 1) else vdata['frames'][fi-1][1])
+        classes = vdata['classes'][start:end]
+        boxes   = vdata['boxes'][start:end]
+        frame = self._getVFrame(fv, ti)
+        return frame, (tensor(boxes), tensor(classes))
