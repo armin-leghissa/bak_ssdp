@@ -8,19 +8,23 @@ Testing and verifying the P-DESTRE dataset.
 
 import env
 
-from data.pdestre import PDESTRE, L
+from data.pdestre import PDESTRE, P5DESTRE, L
 from util.visual import plotBBoxes
-from util.timing import PTimer, Timer, Precision as P
+from util.timing import PTimer, Precision as P
 
 
 dset = None
+rel  = False
 
 def loadData(hdf=False):
     global dset
-    duration = Timer()
-    if hdf: pass
+    global rel
+    rel = hdf
+    print("loading data...")
+    duration = PTimer(precision=P.ms, gpu=False)
+    if hdf: dset = P5DESTRE(env.DATA_PDESTRE)
     else: dset = PDESTRE(env.DATA_PDESTRE)
-    print(f"duration data: {duration}")
+    print(f"Loading data took {duration}.")
 
 def showImage(idx):
     duration = PTimer(precision=P.ms, gpu=False)
@@ -28,4 +32,11 @@ def showImage(idx):
     print(f"Frame retrieval took {duration}.")
     boxes, classes = objects
     # extrackt column vector, which is genders in this case.
-    plotBBoxes(frame, (boxes, classes.T[2]), L.body)
+    plotBBoxes(frame, (boxes, classes.T[0]), L.gender, rel)
+
+def main():
+    loadData(hdf=True)
+    showImage(104872)
+
+if __name__=="__main__":
+    main()

@@ -40,11 +40,11 @@ def imgprint(img, label, conf=1.0, cmap=None):
     plot.show()
 
 
-def plotBBoxes(image, results, labels):
+def plotBBoxes(image, results, labels, relative=False):
     fig, ax = plot.subplots()
     image = ensureImage(image) # makes PIL-Image
     ax.imshow(image)
-    #isize = torch.tensor(image.size)
+    if relative: isize = torch.tensor(image.size)
 
     if len(results) == 3:
         boxes, classes, confidences = results
@@ -58,8 +58,10 @@ def plotBBoxes(image, results, labels):
         else:
             label = f"{labels[classes[i]]}"
 
-        # box[:2]*=isize
-        # box[2:]*=isize
+        if relative:
+            box[:2]*=isize
+            box[2:]*=isize
+
         box[2:]-=box[:2] # from ltrb to xywh
         x,y,w,h = box.tolist()
 
