@@ -16,7 +16,6 @@ from torch.utils.data import DataLoader
 from torchvision import transforms as T
 
 from time import perf_counter_ns as time
-from experiments.utils import imgprintn
 
 
 tenTransform = nn.Sequential(
@@ -46,7 +45,7 @@ def processAndShowBatch(batch, gpu=False):
     print(f"converted batch of {len(batch)} images in {t} ms.")
     images = [batch[0], res[0]]
     titles = ['original', 'processed']
-    imgprintn(images, titles)
+    visual.plotBatch(images, titles)
 
 
 def showFromDataSet(nthbatch=0):
@@ -57,7 +56,7 @@ def showFromDataSet(nthbatch=0):
 
     print(batch.shape)
     print(batch.device)
-    imgprintn(batch)
+    visual.plotBatch(batch)
 
 
 def measure(tensor, transform=tenTransform, gpu=False, mconv=False):

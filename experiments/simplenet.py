@@ -9,7 +9,7 @@ Created on Tue Mar 22 19:09:34 2022
 import env
 
 from experiments.networks import SDDManager, SDDParams, SDDDetector, TConvert, SDD2
-from util.visual import imgprint, plotTrainStats
+from util.visual import plotImage, plotTrainStats
 from util.timing import PTimer, Precision
 from data.simple import FolderSet2 as FolderSet
 
@@ -112,7 +112,7 @@ def detectImages(detector=detector1, loader=loader1):
         print(result)
         l, c = result
         img = batch[i]
-        imgprint(img, l, c)
+        plotImage(img, l, c)
 
 
 def imageAndLabel(idx, data=dtrain):
@@ -123,4 +123,4 @@ def imageAndLabel(idx, data=dtrain):
 def printImage(idx):
     i, l = dtrain[idx]
     i = trainTrans(i)
-    imgprint(i, l)
+    plotImage(i, l)

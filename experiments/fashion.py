@@ -9,7 +9,7 @@ Created on Tue Mar 22 19:09:34 2022
 import env
 
 from experiments import networks as en
-from util.visual import imgprint, plotTrainStats
+from util.visual import plotImage, plotTrainStats
 from util.timing import PTimer, Precision
 
 import torch
@@ -181,7 +181,7 @@ def classifyImage(detector, idx):
     duration = PTimer(precision=Precision.ms)
     t, c = detector.process(img)
     print(f"Forward pass took {duration}.")
-    imgprint(img, labels[t.item()], c.item())
+    plotImage(img, labels[t.item()], c.item())
 
 
 def classifyBatch(detector, loader):
@@ -194,4 +194,4 @@ def classifyBatch(detector, loader):
         print(result)
         l, c = result
         img = batch[i]
-        imgprint(img, l, c)
+        plotImage(img, l, c)

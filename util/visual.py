@@ -21,22 +21,36 @@ def ensureImage(img):
     if isinstance(img, torch.Tensor):
         img = img.detach()
         shape = img.shape
-        if len(shape) == 3: # RGB 3 channel image
+        if len(shape) == 3:
             if shape[0] == 3:
+                # RGB 3 channel image
                 img = tensor2Img(img)
-            elif shape[0] == 1: # pseuedo 2D image
+            elif shape[0] == 1:
+                # greyscale with extra dim
                 img = img.squeeze()
+        elif (len(shape) == 4) and (shape[0] == 1):
+            # RGB with extra dim
+            img = tensor2Img(img.squeeze())
 
-    # graymap tensor images can be printed directly
+    # graymap tensor images or PIL images can be printed directly
     return img
 
 
-def imgprint(img, label, conf=1.0, cmap=None):
+def plotImage(img, label=None, conf=1.0, cmap=None):
     img = ensureImage(img)
     fig, ax = plot.subplots()
-    ax.set_title(f"{label}  ({round(conf*100)}%)")
+    if label: ax.set_title(f"{label}  ({round(conf*100)}%)")
     plot.imshow(img)
     if cmap: plot.set_cmap(cmap)
+    plot.show()
+
+
+def plotBatch(images, titles=None):
+    fig, ax = plot.subplots(1, len(images))
+    for i, img in enumerate(images):
+        ax[i].imshow(ensureImage(img))
+        if titles: ax[i].set_title(titles[i])
+
     plot.show()
 
 

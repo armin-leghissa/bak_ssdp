@@ -10,7 +10,7 @@ Created on Sun Apr  3 19:37:31 2022
 
 
 import env
-from util.visual import imgprint
+from util.visual import plotImage
 from torchvision import io, set_video_backend
 
 
@@ -49,7 +49,7 @@ def showFrameNr(findex):
     else: frame = next(vreader.seek(pts))['data']
 
     print(frame.shape)
-    imgprint(frame.cpu(), f"frame #{findex} at {pts:.02f}sec")
+    plotImage(frame.cpu(), f"frame #{findex} at {pts:.02f}sec")
 
 
 def showInteractive():
