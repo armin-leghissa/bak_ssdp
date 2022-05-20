@@ -17,7 +17,7 @@ from pathlib import Path
 from bisect import bisect_right as bright
 from sortedcontainers import SortedDict, SortedList
 
-from torch import tensor, cat, float32, uint8
+from torch import tensor, cat, jit, float32, uint8
 from torch.utils.data import Dataset
 from torchvision import io, set_video_backend
 
@@ -128,9 +128,14 @@ class PDESTREI(Dataset):
         self.rootdir = root = Path(rootdir)
         self.video = root/data
         self.annot = root/annot
-        self.transform = transform
+        self.transform = (jit.script(transform) if transform else None)
         self.readers = dict()
         self.tracks = None
+
+    def __getitem__(self, index):
+        f, b, c = self._fetchitem(index)
+        if self.transform: return self.transform(f, b, c)
+        else: return f, b, c
 
     def _getVReader(self, ti):
         reader = self.readers.get(ti, None)
@@ -149,6 +154,13 @@ class PDESTREI(Dataset):
         # timestamp of the frame before the desired one is needed!
         pts = (fv-1)/fps
         return next(vreader.seek(pts))['data']
+
+    def _fetchitem(self, index):
+        """
+        Fetches the dataset item which consists of image and optionally bboxes and classes.
+        Virtual method to implement in subclass is utilized by __getitem__().
+        """
+        pass
 
     def nTracks(self):
         return len(self.tracks)
@@ -204,10 +216,10 @@ class PDESTRE(PDESTREI):
     def __len__(self):
         return len(self.frames)
 
-    def __getitem__(self, index):
-        (ti, fi), objects = self.frames.items()[index]
-        frame = self._getVFrame(fi, ti)
-        return frame, objects
+    def _fetchitem(self, index):
+        (ti, fi), (b, c) = self.frames.items()[index]
+        f = self._getVFrame(fi, ti)
+        return f, b, c
 
 
 class P5DESTRE(PDESTREI):
@@ -225,7 +237,7 @@ class P5DESTRE(PDESTREI):
     def __len__(self):
         return self.accframes[-1]
 
-    def __getitem__(self, index):
+    def _fetchitem(self, index):
         ti = bright(self.accframes, index)
         tn = self.tracks[ti]
         acc = self.accframes[max(ti-1, 0)]
@@ -236,4 +248,4 @@ class P5DESTRE(PDESTREI):
         classes = vdata['classes'][start:end]
         boxes   = vdata['boxes'][start:end]
         frame = self._getVFrame(fv, ti)
-        return frame, (tensor(boxes), tensor(classes))
+        return frame, tensor(boxes), tensor(classes)

@@ -42,22 +42,22 @@ class GaussianNoise(nn.Module):
 
 class BottomCenterCrop(nn.Module):
     """
-    Cropss a quadratic part at the bottom center of the original image.
+    Cropss a quadratic cutout at the bottom center of the original image.
     In most pedestrian images, at the top is just sky and therefore there's no pedestrian.
     """
-    def __init__(self, part=0.8):
+    def __init__(self, cutout=0.8):
         """
         Parameters
         ----------
-        part : float, optional
+        cutout : float, optional
             Height percentage of the original image. The default is 0.8.
         """
         super().__init__()
-        self.part = part
+        self.cutout = cutout
 
     def forward(self, x):
         h, w = x.shape[-2:]
-        s = int(self.part * h)
+        s = int(self.cutout * h)
         l=(w-s)//2
         t=h-s
         x = F.crop(x, t, l, s, s)
@@ -68,8 +68,6 @@ class SSDDataPreprocess(nn.Module):
     """
     Dataset preprocess for SSD.
     Performs the minimum required transforms crop and resize.
-    This must happen on CPU because we need equal image sizes for batch sampling,
-    which seems not possible on GPU.
     """
     def __init__(self, size=(300,300)):
         super().__init__()
@@ -77,6 +75,7 @@ class SSDDataPreprocess(nn.Module):
         self.resize = T.Resize(size, antialias=True)
 
     def forward(self, frame, boxes: Optional[Tensor]=None, classes: Optional[Tensor] = None):
+        # NOTE type hints are needed to enable optional params with jit-script
         frame = self.crop(frame)
         frame = self.resize(frame)
         return frame, boxes, classes

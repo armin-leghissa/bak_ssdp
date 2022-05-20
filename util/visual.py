@@ -54,31 +54,19 @@ def plotBatch(images, titles=None):
     plot.show()
 
 
-def plotBBoxes(image, results, labels, relative=False):
+def plotBBoxes(image, boxes, classes=None, confidences=None, labels=None, relative=False):
     fig, ax = plot.subplots()
     image = ensureImage(image) # makes PIL-Image
     ax.imshow(image)
     if relative: isize = torch.tensor(image.size)
 
-    if len(results) == 3:
-        boxes, classes, confidences = results
-    else:
-        (boxes, classes), confidences = results, None
-
     for i, box in enumerate(boxes):
-        if confidences:
-            conf = confidences[i]*100
-            label = f"{labels[classes[i]]} {conf:.0f}"
-        else:
-            label = f"{labels[classes[i]]}"
-
         if relative:
             box[:2]*=isize
             box[2:]*=isize
 
         box[2:]-=box[:2] # from ltrb to xywh
         x,y,w,h = box.tolist()
-
         rect = patches.Rectangle(
             (x,y), w, h,
             linewidth=1,
@@ -87,13 +75,20 @@ def plotBBoxes(image, results, labels, relative=False):
             facecolor='none'
         )
         ax.add_patch(rect)
-        ax.text(
-            x+2, y-2, label,
-            va='bottom',
-            fontsize=8,
-            color="white",
-            bbox=dict(facecolor='green', edgecolor="none", alpha=0.4, pad=1)
-        )
+
+        if classes is not None:
+            if confidences is not None:
+                conf = confidences[i]*100
+                label = f"{labels[classes[i]]} {conf:.0f}"
+            else:
+                label = f"{labels[classes[i]]}"
+            ax.text(
+                x+2, y-2, label,
+                va='bottom',
+                fontsize=8,
+                color="white",
+                bbox=dict(facecolor='green', edgecolor="none", alpha=0.4, pad=1)
+            )
     plot.show()
 
 
