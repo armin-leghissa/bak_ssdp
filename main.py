@@ -16,8 +16,8 @@ from matplotlib import pyplot as plt
 from matplotlib import patches
 
 #from detectors.simple import SSD
-from detectors.ssd import DetectorSSD
-from detectors.perf import PerfDetector
+from detectorsorig.ssd import DetectorSSD
+from detectorsorig.perf import PerfDetector
 
 
 def show_results(images, results, labels):

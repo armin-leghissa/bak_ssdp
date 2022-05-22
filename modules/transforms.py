@@ -1,10 +1,9 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """
-Torch modules for performing transformations.
 Created on Mon Apr 25 23:28:19 2022
-
 @author: armin
+
+Torch modules for performing transformations.
+This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 """
 
 
@@ -64,6 +63,39 @@ class BottomCenterCrop(nn.Module):
         return x
 
 
+class SSDBottomCenterCrop(nn.Module):
+    """
+    Cropss a quadratic cutout at the bottom center of the original image.
+    In most pedestrian images, at the top is just sky and therefore there's no pedestrian.
+    """
+    def __init__(self, cutout=0.8):
+        """
+        Parameters
+        ----------
+        cutout : float, optional
+            Height percentage of the original image. The default is 0.8.
+        """
+        super().__init__()
+        self.cutout = cutout
+
+    def forward(self, f, b:Optional[Tensor]=None, c:Optional[Tensor]=None):
+        h, w = f.shape[-2:]
+        s = int(self.cutout * h)
+        l=(w-s)//2
+        t=h-s
+
+        # crop image
+        f = F.crop(f, t, l, s, s)
+
+        # transform box coordinates
+        if b is not None:
+            b*=torch.tensor((w, h, w, h), dtype=torch.float)
+            b-=torch.tensor((l, t, l, t), dtype=torch.float)
+            b/=s
+
+        return f, b, c
+
+
 class SSDDataPreprocess(nn.Module):
     """
     Dataset preprocess for SSD.
@@ -71,11 +103,11 @@ class SSDDataPreprocess(nn.Module):
     """
     def __init__(self, size=(300,300)):
         super().__init__()
-        self.crop = BottomCenterCrop()
+        self.crop = SSDBottomCenterCrop()
         self.resize = T.Resize(size, antialias=True)
 
     def forward(self, frame, boxes: Optional[Tensor]=None, classes: Optional[Tensor] = None):
         # NOTE type hints are needed to enable optional params with jit-script
-        frame = self.crop(frame)
+        frame, boxes, classes = self.crop(frame, boxes, classes)
         frame = self.resize(frame)
         return frame, boxes, classes

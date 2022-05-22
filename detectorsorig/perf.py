@@ -6,9 +6,8 @@ Created on Sat Aug 28 13:41:42 2021
 @author: armin
 """
 
-from detectors.base import ProxyDetector
+from detectorsorig.base import ProxyDetector
 from time import perf_counter_ns as time
-#from time import process_time_ns as time
 from statistics import median, mean
 
 from torch.backends import cudnn
