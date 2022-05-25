@@ -17,7 +17,7 @@ from pathlib import Path
 from bisect import bisect_right as bright
 from sortedcontainers import SortedDict, SortedList
 
-from torch import tensor, cat, jit, float32, uint8
+from torch import tensor, from_numpy, cat, jit, float32, uint8
 from torch.utils.data import Dataset
 from torchvision import io, set_video_backend
 
@@ -248,4 +248,4 @@ class P5DESTRE(PDESTREI):
         classes = vdata['classes'][start:end]
         boxes   = vdata['boxes'][start:end]
         frame = self._getVFrame(fv, ti)
-        return frame, tensor(boxes), tensor(classes)
+        return frame, from_numpy(boxes), from_numpy(classes)

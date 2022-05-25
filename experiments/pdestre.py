@@ -1,9 +1,8 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """
 Created on Tue May 10 20:29:55 2022
-Testing and verifying the P-DESTRE dataset.
 @author: armin
+
+This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 """
 
 import env
@@ -45,8 +44,8 @@ def showBoxes(idx):
 
 def main():
     loadData(testing=True, hdf=True)
-    #showBoxes(88)
-    showImage(88)
+    showBoxes(88)
+    #showImage(88)
 
 if __name__=="__main__":
     main()
