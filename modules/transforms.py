@@ -39,6 +39,27 @@ class GaussianNoise(nn.Module):
         return  f'{self.__class__.__name__}(factor={self.factor})'
 
 
+class FloatImage(nn.Module):
+    """
+    Convert an uint8 image [0,255] to a float image [0.0,1.0], on defined device.
+    """
+    def __init__(self, device=torch.device('cpu'), expand=True):
+        super().__init__()
+        self.device=device
+        self.expand = expand
+
+    def forward(self, x):
+        if x.dtype == torch.uint8:
+            x = x.to(dtype=torch.float, device=self.device)/256
+        else:
+            x = x.to(dtype=torch.float, device=self.device)
+
+        if self.expand and len(x.shape) == 3:
+            return x.unsqueeze(0)
+        else:
+            return x
+
+
 class BottomCenterCrop(nn.Module):
     """
     Cropss a quadratic cutout at the bottom center of the original image.
