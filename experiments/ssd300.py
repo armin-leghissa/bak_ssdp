@@ -36,14 +36,22 @@ def run(i):
     print("type and shape of the output tensors\n----------------------------")
     print(ploc.type(), plabel.type())
     print(ploc.shape, plabel.shape)
-    print("\ndata samples ploc:")
-    print(ploc[0,:,:5])
-    print("\ndata samples plabel")
-    print(plabel[0,:,:5])
+
+    # this is for printing the raw output of ssd300
+    # print("\ndata samples boxes:")
+    # print(ploc[0,:,:5])
+    # print("\ndata samples scores")
+    # print(plabel[0,:,:5])
+
+    # this is for printing the output of scale step
+    print("\ndata samples boxes:")
+    print(ploc[0,:5,:])
+    print("\ndata samples probs")
+    print(plabel[0,:5,:])
 
 
 def main():
-    run(1)
+    run(2)
 
 if __name__=="__main__":
     main()

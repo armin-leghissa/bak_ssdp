@@ -7,7 +7,12 @@ This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 
 
 import env
+
+from detectors import defaultboxes
+from detectors import config
+
 from modules.networks import ResNet, SSD300
+from modules.decoding import BBoxScale
 
 import torch
 from torch import nn, jit
@@ -36,6 +41,7 @@ class SSDDetector():
         process = nn.Sequential()
         if preprocess: process.append(preprocess)
         process.append(network)
+        process.append(BBoxScale(defaultboxes.xywh(**config.SSD300_Coco)))
         if postprocess: process.append(postprocess)
         # move to gpu, put to eval mode
         process.cuda()
