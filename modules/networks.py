@@ -6,8 +6,6 @@ This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 """
 
 
-from typing import Tuple
-
 import torch
 from torch import nn
 from torchvision.models.resnet import resnet18, resnet34, resnet50, resnet101, resnet152
