@@ -8,9 +8,12 @@ This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 import env
 
 from detectors.ssd import SSDDetector
+from detectors import config, defaultboxes
 from data.simple import FolderSet2
 from modules import transforms as TT
-from util.visual import plotImage
+from modules import decoding as D
+from util.visual import plotBBoxes
+from util.timing import PTimer
 
 from torch import nn, device
 from torchvision import transforms as T
@@ -22,36 +25,84 @@ datapp = nn.Sequential(
     T.CenterCrop(300),
 )
 
-detector = SSDDetector(optimized=False)
-data = FolderSet2(env.DATA_2TEST, transform=datapp)
+# detector without postprocessor for benchmarking
+detector0 = SSDDetector(postprocess=[], optimized=False)
+# detector for full testing
+detector1 = SSDDetector(optimized=True)
+
+data = FolderSet2(env.DATA_1TEST, transform=datapp)
+
+
+def benchmarkDecoding(n=20, warmup=5):
+    decode = D.BBoxScale(defaultboxes.xywh(**config.SSD300_Coco)).cuda()
+    nms0 = D.FilterNMS0()
+    nms1 = D.FilterNMS1()
+    nms2 = D.FilterNMS2()
+
+    for i in range(warmup):
+        im, _ = data[i%len(data)]
+        boxes, scores = detector0.run(im)
+        boxes, scores = decode((boxes, scores))
+        nms0((boxes, scores))
+        nms1((boxes, scores))
+        nms2((boxes, scores))
+
+    tn, td, t0, t1, t2 = 0, 0, 0, 0, 0
+    for i in range(n):
+        im, _ = data[i%len(data)]
+        duration = PTimer()
+        duration.begin()
+        boxes, scores = detector0.run(im)
+        tn+=duration.get()
+        boxes, scores = decode((boxes, scores))
+        td+=duration.get()
+        nms0((boxes, scores))
+        t0+=duration.get()
+        nms1((boxes, scores))
+        t1+=duration.get()
+        nms2((boxes, scores))
+        t2+=duration.get()
+
+    tn/=n
+    td/=n
+    t0/=n
+    t1/=n
+    t2/=n
+    ts2 = tn+td+t2
+    ts0 = tn+td+t0
+    summary = \
+    f"""
+    Summary:
+    ---------------------------------
+    exec ssd network   : {tn:.02f} ms
+    exec bbox decoding : {td: .02f} ms
+    exec nms version 0 : {t0:.02f} ms
+    exec nms version 1 : {t1:.02f} ms
+    exec nms version 2 : {t2: .02f} ms
+    ---------------------------------
+    sum  with nms0     : {ts0:.02f} ms
+    sum  with nms2     : {ts2:.02f} ms
+
+    """
+    print(summary)
 
 
 def run(i):
     im, _ = data[i]
-    print(im.type())
-    print(im.shape)
-    plotImage(im)
-    ploc, plabel = detector.run(im)
+    duration = PTimer()
+    duration.begin()
+    boxes, classes, scores, bindex = detector1.run(im)
+    print(f"detections: {len(scores)}, {duration}")
 
-    print("type and shape of the output tensors\n----------------------------")
-    print(ploc.type(), plabel.type())
-    print(ploc.shape, plabel.shape)
-
-    # this is for printing the raw output of ssd300
-    # print("\ndata samples boxes:")
-    # print(ploc[0,:,:5])
-    # print("\ndata samples scores")
-    # print(plabel[0,:,:5])
-
-    # this is for printing the output of scale step
-    print("\ndata samples boxes:")
-    print(ploc[0,:5,:])
-    print("\ndata samples probs")
-    print(plabel[0,:5,:])
+    print("shape of the output tensors\n----------------------------")
+    print(boxes.shape, scores.shape)
+    plotBBoxes(im, boxes=boxes, classes=classes, confidences=scores, labels=detector1.labels, relative=True)
 
 
 def main():
-    run(2)
+    run(7)
+    benchmarkDecoding()
+    #pass
 
 if __name__=="__main__":
     main()
