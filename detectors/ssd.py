@@ -12,7 +12,7 @@ from detectors import defaultboxes
 from detectors import config
 
 from modules.networks import ResNet, SSD300
-from modules.decoding import BBoxScale
+from modules import decoding as D
 
 import torch
 from torch import nn, jit
@@ -41,8 +41,15 @@ class SSDDetector():
         process = nn.Sequential()
         if preprocess: process.append(preprocess)
         process.append(network)
-        process.append(BBoxScale(defaultboxes.xywh(**config.SSD300_Coco)))
+        if postprocess is None:
+            process.append(D.BBoxScale(defaultboxes.xywh(**config.SSD300_Coco)))
+            process.append(D.FilterNMS2(iou_treshold=0.45))
+            process.append(D.FilterFinal(minprob=0.2))
+        else:
+            for p in postprocess:
+                process.append(p)
         if postprocess: process.append(postprocess)
+
         # move to gpu, put to eval mode
         process.cuda()
         process.eval()
@@ -56,5 +63,4 @@ class SSDDetector():
 
     def run(self, x):
         with torch.no_grad():
-            ploc, plabel = self.process(x)
-        return ploc, plabel
+            return self.process(x)

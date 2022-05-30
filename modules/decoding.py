@@ -11,6 +11,7 @@ from typing import Tuple
 import torch as t
 from torch import nn
 from torch.nn import functional as F
+import torchvision.ops as O
 
 
 class BBoxScale(nn.Module):
@@ -31,19 +32,185 @@ class BBoxScale(nn.Module):
         boxes = boxes.permute(0, 2, 1)
         scores = scores.permute(0, 2, 1)
 
-        # rescale boxes
-        boxes[:, :, :2] = boxes[:, :, :2]*self.scale_xy
-        boxes[:, :, 2:] = boxes[:, :, 2:]*self.scale_wh
+        # rescale boxes by variances of prior boxes
+        boxes[:, :, :2]*=self.var_xy
+        boxes[:, :, 2:]*=self.var_wh
 
         # denormalize boxes encoded with standard deviation
         boxes[:, :, :2] = boxes[:, :, :2]*self.dboxes[:, :, 2:] + self.dboxes[:, :, :2]
         boxes[:, :, 2:] = boxes[:, :, 2:].exp()*self.dboxes[:, :, 2:]
 
         # transform to ltrb
-        boxes[:, :, 0] = boxes[:, :, 0] - 0.5*boxes[:, :, 2] # l
-        boxes[:, :, 1] = boxes[:, :, 1] - 0.5*boxes[:, :, 3] # t
-        boxes[:, :, 2] = boxes[:, :, 0] + 0.5*boxes[:, :, 2] # r
-        boxes[:, :, 3] = boxes[:, :, 1] + 0.5*boxes[:, :, 3] # b
+        boxes[:, :, :2] -= 0.5*boxes[:, :, 2:] # lt
+        boxes[:, :, 2:] += boxes[:, :, :2] # rb
 
         # scores will now be probabilities
         return boxes, F.softmax(scores, dim=-1)
+
+
+class FilterNMS0(nn.Module):
+    def __init__(self, iou_treshold=0.5, score_treshold=0.05, topk=200):
+        super().__init__()
+        self.iou_treshold=iou_treshold
+        self.score_treshold=score_treshold
+        self.topk = topk
+
+    def forward(self, x:Tuple[t.Tensor, t.Tensor]):
+        bboxes_in, scores_in = x
+        # WORKAROUND: remove batch dimension
+        bboxes_in = bboxes_in.squeeze(0)
+        scores_in = scores_in.squeeze(0)
+
+        # Reference to https://github.com/amdegroot/ssd.pytorch
+        bboxes_out = []
+        scores_out = []
+        labels_out = []
+
+        # remove background scores
+        for i, score in enumerate(scores_in[:,1:].split(1, 1)):
+            score = score.squeeze(1)
+            mask = score > self.score_treshold
+            bboxes, score = bboxes_in[mask, :], score[mask]
+            if score.size(0) == 0: continue
+            score_sorted, score_idx_sorted = score.sort(dim=0)
+
+            # select max_output indices
+            score_idx_sorted = score_idx_sorted[-self.topk:]
+            candidates = []
+
+            while score_idx_sorted.numel() > 0:
+                idx = score_idx_sorted[-1].item()
+                bboxes_sorted = bboxes[score_idx_sorted, :]
+                bboxes_idx = bboxes[idx, :].unsqueeze(dim=0)
+                iou_sorted = O.box_iou(bboxes_sorted, bboxes_idx).squeeze()
+                # we only need iou < criteria
+                score_idx_sorted = score_idx_sorted[iou_sorted < self.iou_treshold]
+                candidates.append(idx)
+
+            bboxes_out.append(bboxes[candidates, :])
+            scores_out.append(score[candidates])
+            labels_out.extend([i]*len(candidates))
+
+        if not bboxes_out:
+            return t.tensor([]), t.tensor([]), t.tensor([])
+        else:
+            return t.cat(bboxes_out, dim=0), t.tensor(labels_out, dtype=t.uint8, device=score.device), t.cat(scores_out, dim=0)
+
+
+class FilterNMS1(nn.Module):
+    def __init__(self, iou_treshold=0.5, score_treshold=0.05, topk=200):
+        super().__init__()
+        self.iou_treshold=iou_treshold
+        self.score_treshold=score_treshold
+        self.topk = topk
+
+    def forward(self, x:Tuple[t.Tensor, t.Tensor]):
+        bboxes_in, scores_in = x
+        # WORKAROUND: remove batch dimension
+        bboxes_in = bboxes_in.squeeze(0)
+        scores_in = scores_in.squeeze(0)
+
+        # Reference to https://github.com/amdegroot/ssd.pytorch
+        bboxes_out = []
+        scores_out = []
+        labels_out = []
+
+        # remove background scores
+        for i, score in enumerate(scores_in[:,1:].split(1, 1)):
+            score = score.squeeze(1)
+
+            # score filtering
+            mask = score > self.score_treshold
+            bboxes, score = bboxes_in[mask, :], score[mask]
+
+            # topk filtering
+            score, idxs = score.sort(dim=0)
+            score = score[-self.topk:]
+            bboxes = bboxes[idxs][-self.topk:]
+
+            # class wise nms filtering
+            candidates = O.nms(bboxes, score, self.iou_treshold)
+            bboxes_out.append(bboxes[candidates, :])
+            scores_out.append(score[candidates])
+            labels_out.append(t.full_like(candidates, i, dtype=t.uint8, device=score.device))
+
+        if not bboxes_out:
+            return t.tensor([]), t.tensor([]), t.tensor([])
+        else:
+            return t.cat(bboxes_out, dim=0), t.cat(labels_out, dim=0), t.cat(scores_out, dim=0)
+
+
+class FilterNMS2(nn.Module):
+    """
+    NMS filter without using loop and batch compatible.
+    Uses same parameters as original implementation.
+    Inspired by: https://github.com/etienne87/torch_object_rnn/blob/master/core/anchors.py
+    """
+    def __init__(self, iou_treshold=0.5, score_treshold=0.05, topk=200):
+        super().__init__()
+        self.iou_treshold=iou_treshold
+        self.score_treshold=score_treshold
+        self.topk = topk
+
+    def forward(self, x:Tuple[t.Tensor, t.Tensor]):
+        boxes, scores = x
+        # fetch I(magecount), B(oxescount), C(lassescount) (ignore background)
+        I, B = boxes.shape[:2]
+        C = (scores.shape[-1] - 1)
+
+        # create indices for batched representation and flatten input tensors
+        indices = t.arange(I*C, dtype=t.int32, device=boxes.device).view(I,C)
+        indices = indices.unsqueeze(1).expand(-1, B, -1).reshape(-1)
+        boxes = boxes.unsqueeze(2).expand(-1, -1, C, -1).reshape(-1, 4)
+        # ignore the background score
+        scores = scores[:,:,1:].reshape(-1)
+
+        # score filtering
+        mask = scores > self.score_treshold
+        boxes = boxes[mask]
+        scores = scores[mask]
+        indices = indices[mask]
+
+        # top-k filtering if applicable
+        if len(boxes) > self.topk:
+            scores, idx = t.sort(scores, descending=True)
+            scores = scores[:self.topk]
+            boxes = boxes[idx][:self.topk]
+            indices = indices[idx][:self.topk]
+
+        # finally apply batched nms from torchvision
+        keep = O.batched_nms(boxes, scores, indices, self.iou_treshold)
+        boxes = boxes[keep]
+        scores = scores[keep]
+        labels = indices[keep]
+        batchidx = t.div(labels, C, rounding_mode='trunc')
+        labels = labels % C
+        return boxes, labels, scores, batchidx
+
+
+class FilterFinal(nn.Module):
+    def __init__(self, topk=0, minprob=0.35, xywh=False):
+        super().__init__()
+        self.topk = topk
+        self.minprob = minprob
+        self.xywh = xywh
+
+    def forward(self, x:Tuple[t.Tensor, t.Tensor, t.Tensor, t.Tensor]):
+        boxes, labels, scores, bidx = x
+        if self.topk > 0:
+            scores, order = scores.sort(dim=0)
+            scores = scores[-self.topk:]
+            boxes = boxes[order][-self.topk:]
+            labels = labels[order][-self.topk:]
+            bidx = bidx[order][-self.topk:]
+
+        mask = scores >= self.minprob
+        boxes = boxes[mask, :]
+        labels = labels[mask]
+        scores = scores[mask]
+        bidx = bidx[mask]
+
+        if self.xywh:
+            boxes[:,2:] -= boxes[:,:2]
+
+        return boxes, labels, scores, bidx
