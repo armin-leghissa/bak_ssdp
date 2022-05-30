@@ -57,6 +57,9 @@ def plotBatch(images, titles=None):
 def plotBBoxes(image, boxes, classes=None, confidences=None, labels=None, relative=False):
     fig, ax = plot.subplots()
     image = ensureImage(image) # makes PIL-Image
+    boxes = boxes.cpu()
+    if classes is not None: classes = classes.cpu()
+    if confidences is not None: confidences  = confidences.cpu()
     ax.imshow(image)
     if relative: isize = torch.tensor(image.size)
 
@@ -79,11 +82,11 @@ def plotBBoxes(image, boxes, classes=None, confidences=None, labels=None, relati
         if classes is not None:
             if confidences is not None:
                 conf = confidences[i]*100
-                label = f"{labels[classes[i]]} {conf:.0f}"
+                label = f"{labels[classes[i]]} {conf:.0f}%"
             else:
                 label = f"{labels[classes[i]]}"
             ax.text(
-                x+2, y-2, label,
+                x+1, y-1, label,
                 va='bottom',
                 fontsize=8,
                 color="white",
