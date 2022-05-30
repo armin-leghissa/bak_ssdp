@@ -104,6 +104,7 @@ class PTimer(TimerI):
         return f"{dur:.3f} {self.precision[1]}"
 
     def _now(self):
+        synchronize()
         return time()
 
     def get(self):
