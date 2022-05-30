@@ -42,7 +42,7 @@ class SSDDetector():
         if preprocess: process.append(preprocess)
         process.append(network)
         if postprocess is None:
-            process.append(D.BBoxScale(defaultboxes.xywh(**config.SSD300_Coco)))
+            process.append(D.BBoxDecode(defaultboxes.xywh(**config.SSD300_Coco)))
             process.append(D.FilterNMS2(iou_treshold=0.45))
             process.append(D.FilterFinal(minprob=0.2))
         else:

@@ -34,7 +34,7 @@ data = FolderSet2(env.DATA_1TEST, transform=datapp)
 
 
 def benchmarkDecoding(n=20, warmup=5):
-    decode = D.BBoxScale(defaultboxes.xywh(**config.SSD300_Coco)).cuda()
+    decode = D.BBoxDecode(defaultboxes.xywh(**config.SSD300_Coco)).cuda()
     nms0 = D.FilterNMS0()
     nms1 = D.FilterNMS1()
     nms2 = D.FilterNMS2()

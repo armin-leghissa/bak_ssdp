@@ -14,15 +14,16 @@ from torch.nn import functional as F
 import torchvision.ops as O
 
 
-class BBoxScale(nn.Module):
+class BBoxDecode(nn.Module):
     """
     Scale centroid (cxcywh) boxes, denormalize and convert to ltrb format.
+    Decode locations from predictions using priors to undo the encoding
+    we did for offset regression at train time
     See: https://towardsdatascience.com/implementing-single-shot-detector-ssd-in-keras-part-v-predictions-decoding-2305a6e4c7a1
     """
-    def __init__(self, dboxes, scale_xy=0.1, scale_wh=0.2):
+    def __init__(self, dboxes, variances=(0.1, 0.2)):
         super().__init__()
-        self.scale_xy = scale_xy
-        self.scale_wh = scale_wh
+        self.var_xy, self.var_wh = variances
         # make it sensitive to .to(device,dtype) calls, but not for state_dict and training
         self.register_buffer('dboxes', dboxes.unsqueeze(0), persistent=False)
 
