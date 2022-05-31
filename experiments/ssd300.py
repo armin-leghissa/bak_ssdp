@@ -27,8 +27,9 @@ datapp = nn.Sequential(
 
 # detector without postprocessor for benchmarking
 detector0 = SSDDetector(postprocess=[], optimized=False)
-# detector for full testing
-detector1 = SSDDetector(optimized=True)
+# detectors for full testing
+detector1 = SSDDetector(optimized=False)
+detector2 = SSDDetector(optimized=True)
 
 data = FolderSet2(env.DATA_1TEST, transform=datapp)
 
@@ -87,11 +88,51 @@ def benchmarkDecoding(n=20, warmup=5):
     print(summary)
 
 
+def benchmarkDetectors(n=20, warmup=7):
+    for i in range(warmup):
+        im, _ = data[i%len(data)]
+        detector1.run(im)
+
+    t1, t2 = 0, 0
+    for i in range(n):
+        im, _ = data[i%len(data)]
+        duration = PTimer()
+        duration.begin()
+        detector1.run(im)
+        t1+=duration.get()
+
+    for i in range(warmup):
+        im, _ = data[i%len(data)]
+        detector2.run(im)
+
+    for i in range(n):
+        im, _ = data[i%len(data)]
+        duration = PTimer()
+        duration.begin()
+        detector2.run(im)
+        t2+=duration.get()
+
+    t1/=n
+    t2/=n
+    diff = t1-t2
+    summary = \
+    f"""
+    Summary:
+    ---------------------------------
+    exec ssd unoptimized  : {t1:.02f} ms
+    exec ssd jit compiled : {t2:.02f} ms
+    ---------------------------------
+    difference            : {diff:.02f} ms
+
+    """
+    print(summary)
+
+
 def run(i):
     im, _ = data[i]
     duration = PTimer()
     duration.begin()
-    boxes, classes, scores, bindex = detector1.run(im)
+    boxes, classes, scores, bindex = detector2.run(im)
     print(f"detections: {len(scores)}, {duration}")
 
     print("shape of the output tensors\n----------------------------")
@@ -100,8 +141,9 @@ def run(i):
 
 
 def main():
-    run(7)
-    benchmarkDecoding()
+    #benchmarkDecoding()
+    benchmarkDetectors()
+    #run(7)
     #pass
 
 if __name__=="__main__":
