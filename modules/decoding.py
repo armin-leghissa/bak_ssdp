@@ -28,7 +28,19 @@ class BBoxDecode(nn.Module):
         self.register_buffer('dboxes', dboxes.unsqueeze(0), persistent=False)
 
     def forward(self, x:Tuple[t.Tensor, t.Tensor]):
-        # input are 2 tensors from ssd300: locations, confidences: Nx4x8732, Nx81x8732
+        """
+        Decode box predictions from ssd and perform softmax on confidences.
+
+        Parameters
+        ----------
+        x : Tuple[t.Tensor, t.Tensor]
+            boxes and confidences, Nx4x8732, Nx81x8732, respectively.
+
+        Returns
+        -------
+        Tuple[t.Tensor, t.Tensor]
+            boxes (relative, ltrb) and scores [0,1], Nx4x8732, Nx81x8732, respectively.
+        """
         boxes, scores = x
         boxes = boxes.permute(0, 2, 1)
         scores = scores.permute(0, 2, 1)
@@ -50,6 +62,11 @@ class BBoxDecode(nn.Module):
 
 
 class FilterNMS0(nn.Module):
+    """
+    Original nms algorithm from the project SSD300v1.1 by NVIDIA.
+    It has only minor alignmets to be module compatible.
+    """
+
     def __init__(self, iou_treshold=0.5, score_treshold=0.05, topk=200):
         super().__init__()
         self.iou_treshold=iou_treshold
@@ -99,6 +116,10 @@ class FilterNMS0(nn.Module):
 
 
 class FilterNMS1(nn.Module):
+    """
+    Hybrid nms algorithm which performs class wise nms by utilizing torchvision nms operator.
+    """
+
     def __init__(self, iou_treshold=0.5, score_treshold=0.05, topk=200):
         super().__init__()
         self.iou_treshold=iou_treshold
@@ -143,7 +164,7 @@ class FilterNMS1(nn.Module):
 
 class FilterNMS2(nn.Module):
     """
-    NMS filter without using loop and batch compatible.
+    NMS filter without loops and batch compatible by utilizeng batched_nms from torchvision.
     Uses same parameters as original implementation.
     Inspired by: https://github.com/etienne87/torch_object_rnn/blob/master/core/anchors.py
     """
@@ -154,6 +175,25 @@ class FilterNMS2(nn.Module):
         self.topk = topk
 
     def forward(self, x:Tuple[t.Tensor, t.Tensor]):
+        """
+        Performs NMS algorithm, class wise and in a batched manner.
+
+        Parameters
+        ----------
+        x : Tuple[t.Tensor, t.Tensor]
+            boxes (relative, ltrb) and scores [0,1], Nx4x8732, Nx81x8732, respectively.
+
+        Returns
+        -------
+        boxes : t.Tensor
+            Relative box coordinates, ltrb, Nx4.
+        labels : t.Tensor
+            Class label indices, ignoring background, [0,C-2], N.
+        scores : t.Tensor
+            Scores [0,1] for the corresponding labeled boxes, N.
+        batchidx : t.Tensor
+            Batch index for the (box, label, score) triplet, N.
+        """
         boxes, scores = x
         # fetch I(magecount), B(oxescount), C(lassescount) (ignore background)
         I, B = boxes.shape[:2]
@@ -189,7 +229,10 @@ class FilterNMS2(nn.Module):
         return boxes, labels, scores, batchidx
 
 
-class FilterFinal(nn.Module):
+class PostProcess(nn.Module):
+    """
+    Final processing (filtering and format conversion) for poductive usage.
+    """
     def __init__(self, topk=0, minprob=0.35, xywh=False):
         super().__init__()
         self.topk = topk

@@ -104,6 +104,21 @@ class SSD300(nn.Module):
 
 
     def forward(self, x):
+        """
+        Pass image or batch through the ssd network.
+
+        Parameters
+        ----------
+        x : torch.Tensor
+            image or batch of images Nx3x300x300.
+
+        Returns
+        -------
+        locs : torch.Tensor
+            locations tensor, normalized relative coordinates, Nx4x8732.
+        confs : torch.Tensor
+            confidences tensor (coco), Nx81x8732.
+        """
         # Passing input through backbone and additional blocks, we get 6 outputs for:
         # Feature Map 38x38x4, 19x19x6, 10x10x6, 5x5x6, 3x3x4, 1x1x4
         x = self.feature_extractor(x)

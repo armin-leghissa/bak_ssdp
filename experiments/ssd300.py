@@ -35,6 +35,10 @@ data = FolderSet2(env.DATA_1TEST, transform=datapp)
 
 
 def benchmarkDecoding(n=20, warmup=5):
+    """
+    Benchmarking different NMS algorithms and parts of the ssd architecture.
+    """
+
     decode = D.BBoxDecode(defaultboxes.xywh(**config.SSD300_Coco)).cuda()
     nms0 = D.FilterNMS0()
     nms1 = D.FilterNMS1()
@@ -89,6 +93,12 @@ def benchmarkDecoding(n=20, warmup=5):
 
 
 def benchmarkDetectors(n=20, warmup=7):
+    """
+    Benchmarking optimized and unoptimized detector.
+    NOTE: for some reason, the first run produces *very bad* results, despite warmup.
+          simply rerun the function within the virtual console works.
+    """
+
     for i in range(warmup):
         im, _ = data[i%len(data)]
         detector1.run(im)
@@ -129,6 +139,10 @@ def benchmarkDetectors(n=20, warmup=7):
 
 
 def run(i):
+    """
+    Simply run and plot samples from a simple dataset, utilizing the optimized detector.
+    """
+
     im, _ = data[i]
     duration = PTimer()
     duration.begin()

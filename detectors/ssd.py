@@ -20,6 +20,10 @@ from torchvision import transforms as T
 
 
 class SSDDetector():
+    """
+    New nn.Module based detector (inference only) for SSD/SSDP.
+    This simply glues preprocess, SSD network and decoding/postprocessing together and performs optimization.
+    """
     def __init__(
             self,
             preprocess=T.Normalize(mean=(.5,.5,.5), std=(.5,.5,.5)),
@@ -44,7 +48,7 @@ class SSDDetector():
         if postprocess is None:
             process.append(D.BBoxDecode(defaultboxes.xywh(**config.SSD300_Coco)))
             process.append(D.FilterNMS2(iou_treshold=0.45))
-            process.append(D.FilterFinal(minprob=0.2))
+            process.append(D.PostProcess(minprob=0.2))
         else:
             for p in postprocess:
                 process.append(p)
@@ -62,5 +66,18 @@ class SSDDetector():
             self.process = process
 
     def run(self, x):
+        """
+        Execute detector on given input.
+
+        Parameters
+        ----------
+        x : torch.Tensor
+            single image or batch of images.
+
+        Returns
+        -------
+        Tuple[torch.Tensor, torch.Tensor, torch.Tensor, Optional[torch.Tensor]]
+            predicted boxes, labels, scores [batchidx], depending on postprocessing.
+        """
         with torch.no_grad():
             return self.process(x)
