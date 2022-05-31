@@ -38,8 +38,8 @@ class PerfDetector(ProxyDetector):
 
         # collect timings
         for i in range(self.count):
+            if accelerated: synchronize()
             t0 = time()
-
             _, tensor = self.prepare(uris)
             if accelerated: synchronize()
             t1 = time()

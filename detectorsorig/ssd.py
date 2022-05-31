@@ -1,21 +1,17 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """
 Created on Sat Oct 16 16:46:22 2021
-
 @author: armin
+This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 """
 
 from detectorsorig.base import Detector
-from modules.networks import SSD300, ResNet
+from original.src.model import SSD300, ResNet
 from original.src.utils import dboxes300_coco, Encoder
 from original.dle.inference import prepare_input
 
 import env
 import torch
 import numpy as np
-
-#from apex.fp16_utils import network_to_half
 
 
 class DetectorSSD(Detector):
@@ -67,9 +63,8 @@ class DetectorSSD(Detector):
         NCHW = np.swapaxes(np.swapaxes(NHWC, 2, 3), 1, 2)
 
         # create tensor, living on gpu or cpu, accordingly.
-        # TODO does the order of the following operations matter?
         tensor = torch.from_numpy(NCHW).float()
-        tensor = tensor.contiguous() # what is this for?? test this later.
+        tensor = tensor.contiguous()
         if self.accelerated: tensor = tensor.cuda()
         if self.precision != "fp32": tensor = tensor.half()
         return inputs, tensor
@@ -88,7 +83,7 @@ class DetectorSSD(Detector):
 
     def decode(self, detections, treshold=0.4):
         # create default boxes (this proces does not need to run on gpu??)
-        # TODO can the encoder and default boxes be reused??
+        # NOTE encoder and default boxes can be reused.
         dboxes = dboxes300_coco()
         encoder = Encoder(dboxes)
 
