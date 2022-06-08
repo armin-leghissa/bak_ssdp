@@ -11,7 +11,7 @@ import env
 from detectors import defaultboxes
 from detectors import config
 
-from modules.networks import ResNet, SSD300
+from modules import networks as N
 from modules import decoding as D
 
 import torch
@@ -29,10 +29,10 @@ class SSDDetector():
             preprocess=T.Normalize(mean=(.5,.5,.5), std=(.5,.5,.5)),
             postprocess=None,
             modelfile=env.SSD300_ORIGINAL,
+            network=N.SSD300(),
             optimized=False
         ):
         self.optimized=optimized
-        network = SSD300(backbone=ResNet("resnet50"))
 
         # load model
         model = torch.load(modelfile)

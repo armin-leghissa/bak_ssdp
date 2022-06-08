@@ -70,7 +70,6 @@ class SSD300(nn.Module):
 
         self._init_weights()
 
-
     def _build_additional_features(self):
         input_size = self.feature_extractor.out_channels
         for i, (input_size, output_size, channels) in enumerate(zip(input_size[:-1], input_size[1:], [256, 256, 128, 128, 128])):
@@ -95,13 +94,11 @@ class SSD300(nn.Module):
 
             self.additional_blocks.append(layer)
 
-
     def _init_weights(self):
         layers = [*self.additional_blocks, *self.loc, *self.conf]
         for layer in layers:
             for param in layer.parameters():
                 if param.dim() > 1: nn.init.xavier_uniform_(param)
-
 
     def forward(self, x):
         """
@@ -137,6 +134,92 @@ class SSD300(nn.Module):
             # Shape the classifier to the view of bboxes: Nx4xS, Nx81xS
             locs.append(l(f).view(n, 4, -1))
             confs.append(c(f).view(n, self.label_num, -1))
+
+        # SSD300 returns 2 tensors for locations and confidences: Nx4x8732, Nx81x8732
+        locs  = torch.cat(locs, 2).contiguous()
+        confs = torch.cat(confs, 2).contiguous()
+        return locs, confs
+
+
+class SSD301(nn.Module):
+    """
+    Original SSD300v1.1 network by NVIDIA, but further optimized version.
+    It has a simplified loop in forward() in order to foster execution speed.
+    NOTE: simplification afforded change of parameters, so the model file is not compatible to the original one.
+    """
+    def __init__(self, backbone=ResNet('resnet50')):
+        super().__init__()
+        self.label_num = 81  # number of COCO classes
+        self.num_defaults = [4, 6, 6, 6, 4, 4]
+        self.feature_blocks = nn.ModuleList((backbone,))
+        self.loc = nn.ModuleList()
+        self.conf = nn.ModuleList()
+
+        self._build_additional_features()
+
+        for nd, oc in zip(self.num_defaults, self.feature_blocks[0].out_channels):
+            self.loc.append(nn.Conv2d(oc, nd * 4, kernel_size=3, padding=1))
+            self.conf.append(nn.Conv2d(oc, nd * self.label_num, kernel_size=3, padding=1))
+
+        self._init_weights()
+
+    def _build_additional_features(self):
+        input_size = self.feature_blocks[0].out_channels
+        for i, (input_size, output_size, channels) in enumerate(zip(input_size[:-1], input_size[1:], [256, 256, 128, 128, 128])):
+            if i < 3:
+                layer = nn.Sequential(
+                    nn.Conv2d(input_size, channels, kernel_size=1, bias=False),
+                    nn.BatchNorm2d(channels),
+                    nn.ReLU(inplace=True),
+                    nn.Conv2d(channels, output_size, kernel_size=3, padding=1, stride=2, bias=False),
+                    nn.BatchNorm2d(output_size),
+                    nn.ReLU(inplace=True),
+                )
+            else:
+                layer = nn.Sequential(
+                    nn.Conv2d(input_size, channels, kernel_size=1, bias=False),
+                    nn.BatchNorm2d(channels),
+                    nn.ReLU(inplace=True),
+                    nn.Conv2d(channels, output_size, kernel_size=3, bias=False),
+                    nn.BatchNorm2d(output_size),
+                    nn.ReLU(inplace=True),
+                )
+
+            self.feature_blocks.append(layer)
+
+    def _init_weights(self):
+        # block 0 is the backbone and therefore excluded
+        layers = [*self.feature_blocks[1:], *self.loc, *self.conf]
+        for layer in layers:
+            for param in layer.parameters():
+                if param.dim() > 1: nn.init.xavier_uniform_(param)
+
+    def forward(self, x):
+        """
+        Pass image or batch through the ssd network.
+
+        Parameters
+        ----------
+        x : torch.Tensor
+            image or batch of images Nx3x300x300.
+
+        Returns
+        -------
+        locs : torch.Tensor
+            locations tensor, normalized relative coordinates, Nx4x8732.
+        confs : torch.Tensor
+            confidences tensor (coco), Nx81x8732.
+        """
+        locs=[]
+        confs=[]
+
+        # successive pass through backbone and additional blocks: feature maps: 38x38x4, 19x19x6, 10x10x6, 5x5x6, 3x3x4, 1x1x4
+        for fblock, loc, conf in zip(self.feature_blocks, self.loc, self.conf):
+            x = fblock(x)
+            n = x.size(0)
+            # pass through location and confidence layers produces: Nx4xS, Nx81xS
+            locs.append(loc(x).view(n, 4, -1))
+            confs.append(conf(x).view(n, self.label_num, -1))
 
         # SSD300 returns 2 tensors for locations and confidences: Nx4x8732, Nx81x8732
         locs  = torch.cat(locs, 2).contiguous()
