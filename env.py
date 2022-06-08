@@ -14,7 +14,7 @@ BASE=Path().cwd()
 # model file locations
 MODELPATH=BASE/"models"
 SSD300_ORIGINAL=MODELPATH/"nvidia_ssdpyt_amp_200703.pt"
-SSD300_TEST=MODELPATH/"nvidia_ssd_testing.pt"
+SSD301=MODELPATH/"nvidia_ssd_301.pt"
 SSD300_PEDESTRIAN=MODELPATH/"nvidia_ssd_pedestrian.pt"
 
 # experimental models

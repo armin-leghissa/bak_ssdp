@@ -1,0 +1,32 @@
+"""
+Created on Tue Jun  7 23:02:08 2022
+@author: armin
+Converts original ssd300v1.1 parameters to the slightly optimized variant ssd301.
+This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
+"""
+
+import env
+import torch
+
+from torch import nn
+from modules import networks as N
+
+
+# load original model as ssd300 (labels and parameters for now)
+network300 = N.SSD300()
+model300 = torch.load(env.SSD300_ORIGINAL)
+network300.load_state_dict(model300['model'])
+labels = model300['label_map']
+
+# save model as ssd301
+feature_blocks = nn.ModuleList([network300.feature_extractor, *network300.additional_blocks.children()])
+network300.add_module("feature_blocks", feature_blocks)
+network300.additional_blocks = None
+network300.feature_extractor = None
+# new dictionary wit currently only labels and parameters
+model301 = {
+    'model':network300.state_dict(),
+    'label_map':labels,
+}
+
+torch.save(model301, env.SSD301)
