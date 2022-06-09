@@ -7,7 +7,7 @@ This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 
 import env
 
-from data.pdestre import PDESTRE, P5DESTRE, L
+from data.pdestre import PDESTRE, P5DESTRE, L, A
 from modules.transforms import SSDDataPreprocess
 from util.visual import plotBBoxes, plotImage
 from util.timing import PTimer, Precision as P
@@ -39,8 +39,8 @@ def showBoxes(idx):
     duration = PTimer(precision=P.ms, gpu=False)
     f, b, c = dset[idx]
     print(f"Frame retrieval took {duration}.")
-    # extract column vector, which is genders in this case.
-    plotBBoxes(f, b, c.T[0], labels=L.gender, relative=rel)
+    # extract column vector of desired attribute values.
+    plotBBoxes(f, b, c.T[A.accessories], labels=L.accessories, relative=rel)
 
 def main():
     loadData(testing=True, hdf=True)

@@ -1,9 +1,9 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """
 Created on Thu May 12 19:51:59 2022
-
 @author: armin
+
+Script which converts a subset of the P-DESTRE dataset from csv to hdf5 for faster access.
+This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 """
 
 import env
@@ -62,9 +62,10 @@ def parseTrack(track, data, tname):
 
     # each row is a frame annotation
     for row in data:
-        # ltwh format
         frame = int(row[F.frame])
-        cvector = (int(row[F.gender]),int(row[F.age]),int(row[F.body]))
+        # category classes
+        cvector = np.fromiter((int(row[a]) for a in F.attribute_fileds), dtype=np.uint8)
+        # ltwh format
         bvector = np.fromiter((float(x) for x in row[F.x:F.h+1]), dtype=np.float32)
         # ltrb = p1p2 format, needed by SSD
         bvector[2:]+=bvector[:2]

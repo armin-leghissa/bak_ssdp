@@ -1,23 +1,22 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """
 Created on Sun May  8 15:47:42 2022
+@author: armin
+
 P-Destre dataset utilities and classes.
 The P-DESTRE dataset is the result of a joint effort from researchers at the University of Beira Interior (Portugal)
 and at the JSS Science and Technology University (India).
-@author: armin
+This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 """
 
 
 import csv
-import pickle
 import h5py
 
 from pathlib import Path
 from bisect import bisect_right as bright
 from sortedcontainers import SortedDict, SortedList
 
-from torch import tensor, from_numpy, cat, jit, float32, uint8
+from torch import load, save, tensor, from_numpy, cat, jit, float32, uint8
 from torch.utils.data import Dataset
 from torchvision import io, set_video_backend
 
@@ -27,7 +26,9 @@ set_video_backend('video_reader')
 
 class F:
     """
-    Encoding of a subset of the data fields according the dataset wbebsite.
+    F(ields) encoding of the P-DESTRE dataset.
+    The numbers encode the data field indices in the original csv file.
+    NOTE: This is just a subset of the original specification.
     See: http://p-destre.di.ubi.pt/download.html
     """
     frame=0
@@ -37,24 +38,44 @@ class F:
     height=12
     body=13
     ethnicity=14
+    haircolor=15
+    glasses=19
     accessories=24
     action=25
+    attribute_fileds=(
+        gender,
+        age,
+        height,
+        body,
+        ethnicity,
+        haircolor,
+        glasses,
+        accessories,
+        action
+    )
 
-class K:
+class A:
+    """
+    A(ttributes) encoding of the P-DESTRE dataset.
+    NOTE: This is just a subset of the original specification.
+    See: http://p-destre.di.ubi.pt/download.html
+    """
     gender=0
     age=1
     height=2
     body=3
     ethnicity=4
-    action=5
-    accessories=6
+    haircolor=5
+    glasses=6
+    accessories=7
+    action=8
 
 class L:
     """
-    Encoding of a subset of labels according the dataset wbebsite.
+    L(abels) of the corresponding attributes of the P-DESTRE dataset.
+    NOTE: This is just a subset of the original specification.
     See: http://p-destre.di.ubi.pt/download.html
     """
-
     gender=(
         'male',
         'female',
@@ -91,6 +112,31 @@ class L:
         'indian',
         'unknown'
     )
+    haircolor=(
+        'black',
+        'brown',
+        'blond',
+        'red',
+        'gray',
+        'occluded',
+        'unknown'
+    )
+    glasses=(
+        'optical',
+        'sun',
+        'none',
+        'unknown'
+    )
+    accessories=(
+        'bag',
+        'backpack',
+        'trolley bag',
+        'umbrella',
+        'sport bag',
+        'market bag',
+        'nothing',
+        'unknown'
+    )
     action=(
         'walking',
         'running',
@@ -99,23 +145,13 @@ class L:
         'cycling',
         'exercising',
         'petting',
-        'talking over phone',
+        'telephoning',
         'leaving bag',
         'fall',
         'fighting',
         'dating',
         'offending',
         'trading'
-    )
-    accessories=(
-        'bag',
-        'backpack bag',
-        'rolling bag',
-        'umbrella',
-        'sport bag',
-        'market bag',
-        'nothing',
-        'unknown'
     )
 
 
@@ -174,24 +210,22 @@ class PDESTRE(PDESTREI):
 
     def __init__(self, rootdir, transform=None):
         super().__init__(rootdir, transform)
-        self.serial= self.annot.with_suffix('.pkl')
+        self.model= self.annot.with_suffix('.pkl')
         self.tracks=SortedList((f.name for f in self.annot.iterdir()))
         self.frames = SortedDict()
         self._deserialize_data()
         self._serialize_data()
 
     def _deserialize_data(self):
-        if self.serial.exists():
-            with self.serial.open('rb') as file:
-                self.frames = pickle.load(file)
+        if self.model.exists():
+            self.frames = load(self.model)
         else:
             for ti, tn in enumerate(self.tracks):
                 self._load_track(ti, tn)
 
     def _serialize_data(self):
-        if not self.serial.exists():
-            with self.serial.open('wb') as file:
-                pickle.dump(self.frames, file)
+        if not self.model.exists():
+            save(self.frames, self.model)
 
     def _load_track(self, ti, tn):
         with (self.annot/tn).open(mode='r') as file:
@@ -200,7 +234,7 @@ class PDESTRE(PDESTREI):
                 objects = self.frames.setdefault((ti, int(row[F.frame])), [])
                 # ltwh format
                 bvalues = tuple(float(x) for x in row[F.x:F.h+1])
-                cvalues = (int(row[F.gender]),int(row[F.age]),int(row[F.body]))
+                cvalues = tuple(int(row[a]) for a in F.attribute_fileds)
                 bbox = tensor(bvalues, dtype=float32)
                 clsf = tensor(cvalues, dtype=uint8)
                 # ltrb = p1p2 format
