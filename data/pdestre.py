@@ -76,6 +76,11 @@ class L:
     NOTE: This is just a subset of the original specification.
     See: http://p-destre.di.ubi.pt/download.html
     """
+    def attributes():
+        return tuple(x for x in L.__dict__.keys() if not x.startswith('_'))[2:]
+    def labels(attr):
+        return L.__dict__[attr]
+
     gender=(
         'male',
         'female',
@@ -147,7 +152,7 @@ class L:
         'petting',
         'telephoning',
         'leaving bag',
-        'fall',
+        'falling',
         'fighting',
         'dating',
         'offending',
