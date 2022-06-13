@@ -108,10 +108,19 @@ class SSDBottomCenterCrop(nn.Module):
         # crop image
         f = F.crop(f, t, l, s, s)
 
-        # transform box coordinates
         if b is not None:
-            b*=torch.tensor((w, h, w, h), dtype=torch.float)
-            b-=torch.tensor((l, t, l, t), dtype=torch.float)
+            # drop box coordinates where center coords are apart from crop window.
+            center = b[:,:2]+(b[:,2:]-b[:,:2])/2
+            cmin = torch.tensor((l/w, t/h), dtype=torch.float, device=f.device)
+            cmax = torch.tensor(((l+s)/w, 1.0), dtype=torch.float, device=f.device)
+            mask = torch.logical_and(center >= cmin, center < cmax)
+            mask = torch.logical_and(mask[:,0], mask[:,1])
+            b=b[mask]
+            c=c[mask]
+
+            # transform box coordinates
+            b*=torch.tensor((w, h, w, h), dtype=torch.float, device=f.device)
+            b-=torch.tensor((l, t, l, t), dtype=torch.float, device=f.device)
             b/=s
 
         return f, b, c
