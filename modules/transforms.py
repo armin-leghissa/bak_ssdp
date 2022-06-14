@@ -99,7 +99,7 @@ class SSDBottomCenterCrop(nn.Module):
         super().__init__()
         self.cutout = cutout
 
-    def forward(self, f, b:Optional[Tensor]=None, c:Optional[Tensor]=None):
+    def forward(self, f, b, c):
         h, w = f.shape[-2:]
         s = int(self.cutout * h)
         l=(w-s)//2
@@ -108,20 +108,19 @@ class SSDBottomCenterCrop(nn.Module):
         # crop image
         f = F.crop(f, t, l, s, s)
 
-        if b is not None:
-            # drop box coordinates where center coords are apart from crop window.
-            center = b[:,:2]+(b[:,2:]-b[:,:2])/2
-            cmin = torch.tensor((l/w, t/h), dtype=torch.float, device=f.device)
-            cmax = torch.tensor(((l+s)/w, 1.0), dtype=torch.float, device=f.device)
-            mask = torch.logical_and(center >= cmin, center < cmax)
-            mask = torch.logical_and(mask[:,0], mask[:,1])
-            b=b[mask]
-            c=c[mask]
+        # drop box coordinates where center coords are apart from crop window.
+        center = b[:,:2]+(b[:,2:]-b[:,:2])/2
+        cmin = torch.tensor((l/w, t/h), dtype=torch.float, device=f.device)
+        cmax = torch.tensor(((l+s)/w, 1.0), dtype=torch.float, device=f.device)
+        mask = torch.logical_and(center >= cmin, center < cmax)
+        mask = torch.logical_and(mask[:,0], mask[:,1])
+        b=b[mask]
+        c=c[mask]
 
-            # transform box coordinates
-            b*=torch.tensor((w, h, w, h), dtype=torch.float, device=f.device)
-            b-=torch.tensor((l, t, l, t), dtype=torch.float, device=f.device)
-            b/=s
+        # transform box coordinates
+        b*=torch.tensor((w, h, w, h), dtype=torch.float, device=f.device)
+        b-=torch.tensor((l, t, l, t), dtype=torch.float, device=f.device)
+        b/=s
 
         return f, b, c
 
@@ -136,8 +135,7 @@ class SSDDataPreprocess(nn.Module):
         self.crop = SSDBottomCenterCrop()
         self.resize = T.Resize(size, antialias=True)
 
-    def forward(self, frame, boxes: Optional[Tensor]=None, classes: Optional[Tensor] = None):
-        # NOTE type hints are needed to enable optional params with jit-script
+    def forward(self, frame, boxes, classes):
         frame, boxes, classes = self.crop(frame, boxes, classes)
         frame = self.resize(frame)
         return frame, boxes, classes

@@ -267,11 +267,25 @@ class P5DESTRE(PDESTREI):
     This is the version for the HDF5 annotation format.
     """
 
-    def __init__(self, rootdir, transform=None):
+    def __init__(self, rootdir, testing=False, training=False, split=0.3, transform=None):
         super().__init__(rootdir, transform, data='videos768', annot='annotation.hdf5')
         self.h5db = h5db = h5py.File(self.annot, "r")
-        self.tracks = tuple(h5db['videos'].keys())
-        self.accframes = h5db['accframes']
+        self.testing=testing
+        self.training=training
+
+        # calculate split and data subset:
+        tracks = tuple(h5db['videos'].keys())
+        accframes = h5db['accframes'] #np.array(h5db['accframes'])
+        split = round(len(accframes)*split)
+        if testing:
+            self.accframes = accframes[:split]
+            self.tracks = tracks[:split]
+        elif training:
+            self.accframes = accframes[split:]-accframes[split-1]
+            self.tracks = tracks[split:]
+        else:
+            self.accframes = accframes
+            self.tracks = tracks
 
     def __len__(self):
         return self.accframes[-1]
