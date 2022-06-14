@@ -112,8 +112,8 @@ class SSDBottomCenterCrop(nn.Module):
         center = b[:,:2]+(b[:,2:]-b[:,:2])/2
         cmin = torch.tensor((l/w, t/h), dtype=torch.float, device=f.device)
         cmax = torch.tensor(((l+s)/w, 1.0), dtype=torch.float, device=f.device)
-        mask = torch.logical_and(center >= cmin, center < cmax)
-        mask = torch.logical_and(mask[:,0], mask[:,1])
+        mask = (center >= cmin) & (center < cmax)
+        mask = mask[:,0] & mask[:,1]
         b=b[mask]
         c=c[mask]
 
