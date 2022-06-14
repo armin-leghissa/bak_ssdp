@@ -64,9 +64,9 @@ def parseTrack(track, data, tname):
     for row in data:
         frame = int(row[F.frame])
         # category classes
-        cvector = np.fromiter((int(row[a]) for a in F.attribute_fileds), dtype=np.uint8)
+        cvector = np.fromiter((int(row[a]) for a in F.attributes()), dtype=np.uint8)
         # ltwh format
-        bvector = np.fromiter((float(x) for x in row[F.x:F.h+1]), dtype=np.float32)
+        bvector = np.fromiter((float(row[c]) for c in F.coords()), dtype=np.float32)
         # ltrb = p1p2 format, needed by SSD
         bvector[2:]+=bvector[:2]
         # make relative box coords, so we can utilize different video sizes

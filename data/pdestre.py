@@ -31,6 +31,11 @@ class F:
     NOTE: This is just a subset of the original specification.
     See: http://p-destre.di.ubi.pt/download.html
     """
+    def attributes():
+        return tuple(x for x in F.__dict__.values() if isinstance(x, int))[5:]
+    def coords():
+        return tuple(x for x in F.__dict__.values() if isinstance(x, int))[1:5]
+
     frame=0
     x, y, w, h = 2, 3, 4, 5
     gender=10
@@ -42,17 +47,6 @@ class F:
     glasses=19
     accessories=24
     action=25
-    attribute_fileds=(
-        gender,
-        age,
-        height,
-        body,
-        ethnicity,
-        haircolor,
-        glasses,
-        accessories,
-        action
-    )
 
 class A:
     """
@@ -238,8 +232,8 @@ class PDESTRE(PDESTREI):
             for row in data:
                 objects = self.frames.setdefault((ti, int(row[F.frame])), [])
                 # ltwh format
-                bvalues = tuple(float(x) for x in row[F.x:F.h+1])
-                cvalues = tuple(int(row[a]) for a in F.attribute_fileds)
+                bvalues = tuple(float(row[c]) for c in F.coords())
+                cvalues = tuple(int(row[a]) for a in F.attributes())
                 bbox = tensor(bvalues, dtype=float32)
                 clsf = tensor(cvalues, dtype=uint8)
                 # ltrb = p1p2 format
