@@ -17,6 +17,9 @@ dset = None
 rel  = False
 
 def loadData(testing=False, hdf=True):
+    """
+    Simple testing of either hdf5 or the csv based pdestre dataset.
+    """
     global dset
     global rel
     rel = hdf
@@ -27,6 +30,25 @@ def loadData(testing=False, hdf=True):
     duration = PTimer(precision=P.ms, gpu=False)
     if hdf: dset = P5DESTRE(env.DATA_PDESTRE, transform=transform)
     else: dset = PDESTRE(env.DATA_PDESTRE, transform=transform)
+    print(f"Loading data took {duration}.")
+
+def loadData2(testing=True, training=False):
+    """
+    Testing the train/test split of the hdf5 data set version.
+    """
+    global dset
+    global rel
+    rel = True
+    transform = SSDDataPreprocess()
+
+    print("loading data...")
+    duration = PTimer(precision=P.ms, gpu=False)
+    dset = P5DESTRE(
+        env.DATA_PDESTRE,
+        testing=testing,
+        training=training,
+        transform=transform
+    )
     print(f"Loading data took {duration}.")
 
 def showImage(idx):
@@ -43,7 +65,8 @@ def showBoxes(idx):
     plotBBoxes(f, b, c.T[A.accessories], labels=L.accessories, relative=rel)
 
 def main():
-    loadData(testing=True, hdf=True)
+    #loadData(testing=True, hdf=True)
+    loadData2(testing=True, training=False)
     showBoxes(88)
     #showImage(88)
 
