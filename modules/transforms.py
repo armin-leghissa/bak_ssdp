@@ -7,12 +7,24 @@ This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 """
 
 
-from typing import Optional
+from typing import Tuple
 
 import torch
 from torch import nn, Tensor
 from torchvision import transforms as T
 from torchvision.transforms import functional as F
+
+
+class Sequential(nn.Sequential):
+    """
+    Sequential which supports a 3-tuple of tensors as input.
+    The nn.Sequential isn't able to correctly infer the input type.
+    See: https://github.com/pytorch/pytorch/issues/19808#
+    """
+    def forward(self, inputs:Tuple[Tensor, Tensor, Tensor]):
+        for module in self.children():
+            inputs = module(inputs)
+        return inputs
 
 
 class GaussianNoise(nn.Module):
@@ -55,9 +67,26 @@ class FloatImage(nn.Module):
             x = x.to(dtype=torch.float, device=self.device)
 
         if self.expand and len(x.shape) == 3:
-            return x.unsqueeze(0)
-        else:
-            return x
+            x = x.unsqueeze(0)
+
+        return x
+
+
+class SSDFloatImage(nn.Module):
+    """
+    Convert an uint8 image [0,255] to a float image [0.0,1.0].
+    Along the other input tensors it is ensured to be on defined device.
+    """
+    def __init__(self, device=torch.device('cpu'), expand=True):
+        super().__init__()
+        self.convert = FloatImage(device, expand)
+
+    def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
+        f, b, c = x
+        f = self.convert(f)
+        b = b.to(self.convert.device)
+        c = c.to(self.convert.device)
+        return f, b, c
 
 
 class BottomCenterCrop(nn.Module):
@@ -99,7 +128,8 @@ class SSDBottomCenterCrop(nn.Module):
         super().__init__()
         self.cutout = cutout
 
-    def forward(self, f, b, c):
+    def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
+        f, b, c = x
         h, w = f.shape[-2:]
         s = int(self.cutout * h)
         l=(w-s)//2
@@ -135,7 +165,7 @@ class SSDDataPreprocess(nn.Module):
         self.crop = SSDBottomCenterCrop()
         self.resize = T.Resize(size, antialias=True)
 
-    def forward(self, frame, boxes, classes):
-        frame, boxes, classes = self.crop(frame, boxes, classes)
+    def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
+        frame, boxes, classes = self.crop(x)
         frame = self.resize(frame)
         return frame, boxes, classes

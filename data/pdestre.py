@@ -169,7 +169,7 @@ class PDESTREI(Dataset):
 
     def __getitem__(self, index):
         f, b, c = self._fetchitem(index)
-        if self.transform: return self.transform(f, b, c)
+        if self.transform: return self.transform((f, b, c))
         else: return f, b, c
 
     def _getVReader(self, ti):
