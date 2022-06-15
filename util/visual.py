@@ -57,7 +57,10 @@ def plotBatch(images, titles=None):
 def plotBBoxes(image, boxes, classes=None, confidences=None, labels=None, relative=False):
     fig, ax = plot.subplots()
     image = ensureImage(image) # makes PIL-Image
-    boxes = boxes.cpu()
+    if boxes.device == torch.device('cpu'):
+        boxes = boxes.clone()
+    else:
+        boxes = boxes.cpu()
     if classes is not None: classes = classes.cpu()
     if confidences is not None: confidences  = confidences.cpu()
     ax.imshow(image)
