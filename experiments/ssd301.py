@@ -10,7 +10,7 @@ import env
 
 from detectors.ssd import SSDDetector
 from data.simple import FolderSet2
-from data.pdestre import P5DESTRE
+from data.pdestre import P5DESTRE, L, A
 from modules import transforms as TT
 #from modules import decoding as D
 from modules import networks as N
@@ -31,7 +31,7 @@ datapp = nn.Sequential(
 # special preprocessor for ssd data (supports tuple of tensors)
 data5pp = TT.Sequential(
     TT.SSDFloatImage(device=device('cuda')),
-    TT.SSDDataPreprocess()
+    TT.TrainDataPreprocess()
 )
 
 detector21 = SSDDetector(optimized=True, modelfile=env.SSD301, network=N.SSD301())
@@ -39,6 +39,16 @@ data = FolderSet2(env.DATA_1TEST, transform=datapp)
 data5 = P5DESTRE(env.DATA_PDESTRE, transform=data5pp)
 
 duration = PTimer()
+
+
+def view(i):
+    """
+    test the augmentation pipeline.
+    """
+    duration.begin()
+    im, b, c = data5[i]
+    print(f"fetch image: {duration}")
+    plotBBoxes(im, boxes=b, classes=c.T[A.accessories], labels=L.accessories, relative=True)
 
 
 def run(i):
