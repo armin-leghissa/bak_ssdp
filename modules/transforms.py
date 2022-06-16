@@ -205,10 +205,7 @@ class SSDRandomMirror(nn.Module):
     def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
         frame, boxes, classes = x
         if bool(torch.rand(1)<self.p):
-            x2 = 1.0-boxes[:,0]
-            x1 = 1.0-boxes[:,2]
-            boxes[:,0] = x1
-            boxes[:,2] = x2
+            boxes[:,0], boxes[:,2] = 1.0-boxes[:,2], 1.0-boxes[:,0]
             frame = F.hflip(frame)
         return frame, boxes, classes
 
