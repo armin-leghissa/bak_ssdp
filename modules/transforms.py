@@ -155,6 +155,65 @@ class SSDBottomCenterCrop(nn.Module):
         return f, b, c
 
 
+class SSDBottomRandCrop(nn.Module):
+    """
+    Crops a quadratic cutout at the bottom of the original image.
+    The random cutout position is normally distributed around the center.
+    In most pedestrian images, at the top is just sky and therefore there's no pedestrian.
+    """
+    def __init__(self, minsize=300, lsigma=40, tsigma=20):
+        """
+        Parameters
+        ----------
+        minsize : int, optional
+            Minimum crop size. The default is 300.
+        lsigma : int, optional
+            Standard deviation for left margin (px). The default is 40.
+        tsigma : int, optional
+            Standard deviation for top margin (px). The default is 20.
+        """
+        super().__init__()
+        self.minsize = minsize
+        self.lsigma = lsigma
+        self.tsigma = tsigma
+
+    def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
+        f, b, c = x
+        h, w = f.shape[-2:]
+
+        # calculate t(op), so crop size normally distributed between minsize and imageh
+        tmax=h-self.minsize
+        tmean = tmax/2
+        t=torch.normal(mean=tmean, std=float(self.tsigma), size=(1,))
+        t=int(t.clamp(0, tmax).round())
+        s = h-t
+
+        # calculate l(eft), so crop position normally distributed around center
+        lmax=w-s
+        lmean=lmax/2
+        l=torch.normal(mean=lmean, std=float(self.lsigma), size=(1,))
+        l=int(l.clamp(0, lmax).round())
+
+        # crop image
+        f = F.crop(f, t, l, s, s)
+
+        # drop box coordinates where center coords are apart from crop window.
+        center = b[:,:2]+(b[:,2:]-b[:,:2])/2
+        cmin = torch.tensor((l/w, t/h), dtype=torch.float, device=f.device)
+        cmax = torch.tensor(((l+s)/w, 1.0), dtype=torch.float, device=f.device)
+        mask = (center >= cmin) & (center < cmax)
+        mask = mask[:,0] & mask[:,1]
+        b=b[mask]
+        c=c[mask]
+
+        # transform box coordinates
+        b*=torch.tensor((w, h, w, h), dtype=torch.float, device=f.device)
+        b-=torch.tensor((l, t, l, t), dtype=torch.float, device=f.device)
+        b/=s
+
+        return f, b, c
+
+
 class SSDDataPreprocess(nn.Module):
     """
     Dataset preprocess for SSD.
@@ -163,6 +222,22 @@ class SSDDataPreprocess(nn.Module):
     def __init__(self, size=(300,300)):
         super().__init__()
         self.crop = SSDBottomCenterCrop()
+        self.resize = T.Resize(size, antialias=True)
+
+    def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
+        frame, boxes, classes = self.crop(x)
+        frame = self.resize(frame)
+        return frame, boxes, classes
+
+
+class TrainDataPreprocess(nn.Module):
+    """
+    Dataset preprocess for training.
+    Performs the minimum required transforms crop and resize.
+    """
+    def __init__(self, size=(300,300)):
+        super().__init__()
+        self.crop = SSDBottomRandCrop()
         self.resize = T.Resize(size, antialias=True)
 
     def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
