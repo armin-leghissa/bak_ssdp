@@ -31,7 +31,7 @@ datapp = nn.Sequential(
 data5pp = TT.Sequential(
     TT.SSDFloatImage(device=device('cuda')),
     TT.SSDTrainDataPreprocess(),
-    TT.SSDRandomMirror(),
+    TT.SSDAugmentation(),
 )
 
 detector21 = SSDDetector(optimized=True, modelfile=env.SSD301, network=N.SSD301())
@@ -76,7 +76,9 @@ def run5(i):
 
 
 def main():
-    run5(7)
+    #run5(7)
+    view(88153)
+
 
 if __name__=="__main__":
     main()

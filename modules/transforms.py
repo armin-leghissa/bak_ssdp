@@ -27,12 +27,12 @@ class Sequential(nn.Sequential):
         return inputs
 
 
-class GaussianNoise(nn.Module):
+class RandomGaussianNoise(nn.Module):
     """
     Augmentation transformation which applies gaussian noise on given tensor.
     Application is conventional (alpha) blending, where factor=0 means no noise and factor=1 means noise only.
     """
-    def __init__(self, factor=0.1):
+    def __init__(self, factor=0.1, p=0.5):
         """
         Creates transform providing a noise factor.
 
@@ -43,9 +43,13 @@ class GaussianNoise(nn.Module):
         """
         super().__init__()
         self.factor = factor
+        self.p = p
 
     def forward(self, x):
-        return x*(1-self.factor) + torch.rand_like(x) * self.factor
+        if bool(torch.rand(1)<self.p):
+            f = self.factor*torch.rand(1, device=x.device)
+            x = x*(1-f) + torch.rand_like(x) * f
+        return x
 
     def __repr__(self):
         return  f'{self.__class__.__name__}(factor={self.factor})'
@@ -229,6 +233,7 @@ class SSDTrainDataPreprocess(nn.Module):
     """
     Dataset preprocess for training.
     Performs augmentation transforms crop and resize, randomly.
+    It is intended for usage in dataset preprocess, before batch sampling.
     """
     def __init__(self, size=(300,300)):
         super().__init__()
@@ -238,4 +243,20 @@ class SSDTrainDataPreprocess(nn.Module):
     def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
         frame, boxes, classes = self.crop(x)
         frame = self.resize(frame)
+        return frame, boxes, classes
+
+
+class SSDAugmentation(nn.Module):
+    """
+    Transformations for augmentation.
+    It is intended for usage on batches coming from dataloader.
+    """
+    def __init__(self):
+        super().__init__()
+        self.mirror = SSDRandomMirror(p=0.5)
+        self.noise = RandomGaussianNoise(factor=0.25, p=0.5)
+
+    def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
+        frame, boxes, classes = self.mirror(x)
+        frame = self.noise(frame)
         return frame, boxes, classes
