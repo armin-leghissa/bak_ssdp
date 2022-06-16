@@ -254,9 +254,12 @@ class SSDAugmentation(nn.Module):
     def __init__(self):
         super().__init__()
         self.mirror = SSDRandomMirror(p=0.5)
+        # parameters taken from NVIDIA's SSDv1.1 project
+        self.jitter = T.ColorJitter(brightness=0.125, contrast=0.5, saturation=0.5, hue=0.05)
         self.noise = RandomGaussianNoise(factor=0.25, p=0.5)
 
     def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
         frame, boxes, classes = self.mirror(x)
+        frame = self.jitter(frame)
         frame = self.noise(frame)
         return frame, boxes, classes
