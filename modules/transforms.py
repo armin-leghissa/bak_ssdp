@@ -89,30 +89,6 @@ class SSDFloatImage(nn.Module):
         return f, b, c
 
 
-class BottomCenterCrop(nn.Module):
-    """
-    Cropss a quadratic cutout at the bottom center of the original image.
-    In most pedestrian images, at the top is just sky and therefore there's no pedestrian.
-    """
-    def __init__(self, cutout=0.8):
-        """
-        Parameters
-        ----------
-        cutout : float, optional
-            Height percentage of the original image. The default is 0.8.
-        """
-        super().__init__()
-        self.cutout = cutout
-
-    def forward(self, x):
-        h, w = x.shape[-2:]
-        s = int(self.cutout * h)
-        l=(w-s)//2
-        t=h-s
-        x = F.crop(x, t, l, s, s)
-        return x
-
-
 class SSDBottomCenterCrop(nn.Module):
     """
     Cropss a quadratic cutout at the bottom center of the original image.
@@ -214,9 +190,9 @@ class SSDBottomRandCrop(nn.Module):
         return f, b, c
 
 
-class SSDDataPreprocess(nn.Module):
+class SSDInfDataPreprocess(nn.Module):
     """
-    Dataset preprocess for SSD.
+    Dataset preprocess for inference.
     Performs the minimum required transforms crop and resize.
     """
     def __init__(self, size=(300,300)):
@@ -230,10 +206,10 @@ class SSDDataPreprocess(nn.Module):
         return frame, boxes, classes
 
 
-class TrainDataPreprocess(nn.Module):
+class SSDTrainDataPreprocess(nn.Module):
     """
     Dataset preprocess for training.
-    Performs the minimum required transforms crop and resize.
+    Performs augmentation transforms crop and resize, randomly.
     """
     def __init__(self, size=(300,300)):
         super().__init__()

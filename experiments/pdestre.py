@@ -8,7 +8,7 @@ This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 import env
 
 from data.pdestre import PDESTRE, P5DESTRE, L, A
-from modules.transforms import SSDDataPreprocess
+from modules.transforms import SSDInfDataPreprocess
 from util.visual import plotBBoxes, plotImage
 from util.timing import PTimer, Precision as P
 
@@ -23,7 +23,7 @@ def loadData(testing=False, hdf=True):
     global dset
     global rel
     rel = hdf
-    if testing: transform = SSDDataPreprocess()
+    if testing: transform = SSDInfDataPreprocess()
     else: transform = None
 
     print("loading data...")
@@ -39,7 +39,7 @@ def loadData2(testing=True, training=False):
     global dset
     global rel
     rel = True
-    transform = SSDDataPreprocess()
+    transform = SSDInfDataPreprocess()
 
     print("loading data...")
     duration = PTimer(precision=P.ms, gpu=False)

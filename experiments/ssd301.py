@@ -12,7 +12,6 @@ from detectors.ssd import SSDDetector
 from data.simple import FolderSet2
 from data.pdestre import P5DESTRE, L, A
 from modules import transforms as TT
-#from modules import decoding as D
 from modules import networks as N
 from util.visual import plotBBoxes
 from util.timing import PTimer
@@ -31,7 +30,7 @@ datapp = nn.Sequential(
 # special preprocessor for ssd data (supports tuple of tensors)
 data5pp = TT.Sequential(
     TT.SSDFloatImage(device=device('cuda')),
-    TT.TrainDataPreprocess()
+    TT.SSDTrainDataPreprocess()
 )
 
 detector21 = SSDDetector(optimized=True, modelfile=env.SSD301, network=N.SSD301())
