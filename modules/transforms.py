@@ -190,6 +190,25 @@ class SSDBottomRandCrop(nn.Module):
         return f, b, c
 
 
+class SSDRandomMirror(nn.Module):
+    """
+    Randomly mirror image and x-coords of boxes.
+    """
+    def __init__(self, p=0.5):
+        super().__init__()
+        self.p = p
+
+    def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
+        frame, boxes, classes = x
+        if bool(torch.rand(1)<self.p):
+            x2 = 1.0-boxes[:,0]
+            x1 = 1.0-boxes[:,2]
+            boxes[:,0] = x1
+            boxes[:,2] = x2
+            frame = F.hflip(frame)
+        return frame, boxes, classes
+
+
 class SSDInfDataPreprocess(nn.Module):
     """
     Dataset preprocess for inference.

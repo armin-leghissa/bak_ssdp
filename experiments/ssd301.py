@@ -30,7 +30,8 @@ datapp = nn.Sequential(
 # special preprocessor for ssd data (supports tuple of tensors)
 data5pp = TT.Sequential(
     TT.SSDFloatImage(device=device('cuda')),
-    TT.SSDTrainDataPreprocess()
+    TT.SSDTrainDataPreprocess(),
+    TT.SSDRandomMirror(),
 )
 
 detector21 = SSDDetector(optimized=True, modelfile=env.SSD301, network=N.SSD301())
