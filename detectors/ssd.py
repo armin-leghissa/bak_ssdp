@@ -26,7 +26,10 @@ class SSDDetector():
     """
     def __init__(
             self,
-            preprocess=T.Normalize(mean=(.5,.5,.5), std=(.5,.5,.5)),
+            # because we utilize a pretrained (with imagenet) backbone, we use that specific parameters, for training and inference.
+            # we do not train the image information, just positions and classes, so we don't need our own dataset specific parameters.
+            # https://discuss.pytorch.org/t/how-to-preprocess-input-for-pre-trained-networks/683
+            preprocess=T.Normalize(mean=(0.485, 0.456, 0.406), std=(0.229, 0.224, 0.225)),
             postprocess=None,
             modelfile=env.SSD300_ORIGINAL,
             network=N.SSD300(),

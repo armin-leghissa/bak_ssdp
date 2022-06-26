@@ -15,6 +15,13 @@ from torchvision import transforms as T
 from torchvision.transforms import functional as F
 
 
+# because we utilize a pretrained (with imagenet) backbone, we use that specific parameters, for training and inference.
+# we do not train the image information, just positions and classes, so we don't need our own dataset specific parameters.
+# https://discuss.pytorch.org/t/how-to-preprocess-input-for-pre-trained-networks/683
+NORM_MEAN=(0.485, 0.456, 0.406)
+NORM_STD =(0.229, 0.224, 0.225)
+
+
 class Sequential(nn.Sequential):
     """
     Sequential which supports a 3-tuple of tensors as input.
@@ -254,6 +261,7 @@ class SSDAugmentation(nn.Module):
         # parameters taken from NVIDIA's SSDv1.1 project
         self.jitter = T.ColorJitter(brightness=0.125, contrast=0.5, saturation=0.5, hue=0.05)
         self.noise = RandomGaussianNoise(factor=0.25, p=0.5)
+        self.normalize=T.Normalize(mean=NORM_MEAN, std=NORM_STD)
 
     def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
         frame, boxes, classes = self.mirror(x)
