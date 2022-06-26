@@ -218,8 +218,8 @@ class SSD301(nn.Module):
             x = fblock(x)
             n = x.size(0)
             # pass through location and confidence layers produces: Nx4xS, Nx81xS
-            locs.append(loc(x).view(n, 4, -1))
-            confs.append(conf(x).view(n, self.label_num, -1))
+            locs.append(loc(x).reshape(n, 4, -1))
+            confs.append(conf(x).reshape(n, self.label_num, -1))
 
         # SSD300 returns 2 tensors for locations and confidences: Nx4x8732, Nx81x8732
         locs  = torch.cat(locs, 2).contiguous()

@@ -217,6 +217,26 @@ class SSDRandomMirror(nn.Module):
         return frame, boxes, classes
 
 
+class TargetPadding(nn.Module):
+    """
+    Zero padding of input tensors to given max.
+    This is needed for batching.
+    """
+    def __init__(self, max_num=32):
+        super().__init__()
+        self.max_num = max_num
+
+    def forward(self, x:Tuple[Tensor, Tensor]):
+        boxes, classes = x
+        num, b = boxes.size()
+        c=classes.size(-1)
+        bout = torch.zeros((self.max_num, b), dtype=boxes.dtype, device=boxes.device)
+        cout = torch.zeros((self.max_num, c), dtype=classes.dtype, device=classes.device)
+        bout[:num] = boxes[:num]
+        cout[:num] = classes[:num]
+        return bout, cout
+
+
 class SSDInfDataPreprocess(nn.Module):
     """
     Dataset preprocess for inference.
@@ -230,6 +250,24 @@ class SSDInfDataPreprocess(nn.Module):
     def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
         frame, boxes, classes = self.crop(x)
         frame = self.resize(frame)
+        return frame, boxes, classes
+
+
+class SSDEvalDataPreprocess(nn.Module):
+    """
+    Dataset preprocess for evaluation.
+    Performs the minimum required transforms crop and resize and pads boxes.
+    """
+    def __init__(self, size=(300,300)):
+        super().__init__()
+        self.crop = SSDBottomCenterCrop()
+        self.resize = T.Resize(size, antialias=True)
+        self.padding = TargetPadding()
+
+    def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
+        frame, boxes, classes = self.crop(x)
+        frame = self.resize(frame)
+        boxes, classes = self.padding((boxes, classes))
         return frame, boxes, classes
 
 
@@ -250,13 +288,30 @@ class SSDTrainDataPreprocess(nn.Module):
         return frame, boxes, classes
 
 
-class SSDAugmentation(nn.Module):
+class SSDEvalPP(nn.Module):
     """
-    Transformations for augmentation.
+    Transformations for evaluation. No augmentations needed.
     It is intended for usage on batches coming from dataloader.
     """
     def __init__(self):
         super().__init__()
+        self.convert = SSDFloatImage(device='cuda')
+        self.normalize=T.Normalize(mean=NORM_MEAN, std=NORM_STD)
+
+    def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
+        frame, boxes, classes = self.convert(x)
+        frame = self.normalize(frame)
+        return frame, boxes, classes
+
+
+class SSDTrainPP(nn.Module):
+    """
+    Transformations for training. Performs augmentation.
+    It is intended for usage on batches coming from dataloader.
+    """
+    def __init__(self):
+        super().__init__()
+        self.convert = SSDFloatImage(device='cuda')
         self.mirror = SSDRandomMirror(p=0.5)
         # parameters taken from NVIDIA's SSDv1.1 project
         self.jitter = T.ColorJitter(brightness=0.125, contrast=0.5, saturation=0.5, hue=0.05)
@@ -264,7 +319,9 @@ class SSDAugmentation(nn.Module):
         self.normalize=T.Normalize(mean=NORM_MEAN, std=NORM_STD)
 
     def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
+        x = self.convert(x)
         frame, boxes, classes = self.mirror(x)
         frame = self.jitter(frame)
         frame = self.noise(frame)
+        frame = self.normalize(frame)
         return frame, boxes, classes
