@@ -30,16 +30,16 @@ class OneHotEncoding(nn.Module):
 
 class SSDEncoding0(nn.Module):
     """
-    Module description.
+    Batch capable SSD encoding, inspired by original implementation, NVIDIA's SSD300v1.1.
     """
-    def __init__(self, priors, threshold=0.49):
+    def __init__(self, priors, threshold=0.5):
         """
         Parameters
         ----------
         priors : FloatTensor, Px4, ltrb, relative
             The precalculated prior boxes.
         threshold : float, optional
-            Overlap threshold for matching boxes. The default is 0.49 (instead of originally 0.5 due float precision).
+            Overlap threshold for matching boxes. The default is 0.5.
         """
         super().__init__()
         self.register_buffer('priors', priors, persistent=False)
@@ -91,6 +91,9 @@ class SSDEncoding0(nn.Module):
         # filter IoU > 0.5, find indices
         mask = (maxPriorOverlap > self.threshold) # BM
         idx = t.arange(0, B*M, dtype=t.int64, device=dev)[mask]
+        # maxTruthIdx[maxPriorIdx[idx]] = idx
+
+        # NOTE: priorIdx may have duplicates! that's the problem!
         maxPriorIdx = maxPriorIdx[idx]
         maxTruthIdx = maxTruthIdx[maxPriorIdx]
 
@@ -100,21 +103,26 @@ class SSDEncoding0(nn.Module):
         lout[maxPriorIdx] = classes[maxTruthIdx]
         bout[maxPriorIdx, :] = boxes[maxTruthIdx, :]
 
+        #convert boxes to ccwh format
+        cc = (bout[:,:2] + bout[:,2:])/2
+        wh = bout[:,2:] - bout[:,:2]
+        bout[:,:2], bout[:,2:] = cc, wh
+
         return frame, bout.view(B, P, 4), lout.view(B, P)
 
 
 class SSDEncoding1(nn.Module):
     """
-    Module description.
+    Batch capable SSD encoding, alternative, simplified implementation.
     """
-    def __init__(self, priors, threshold=0.49):
+    def __init__(self, priors, threshold=0.5):
         """
         Parameters
         ----------
         priors : FloatTensor, Px4, ltrb, relative
             The precalculated prior boxes.
         threshold : float, optional
-            Overlap threshold for matching boxes. The default is 0.49 (instead of originally 0.5 due float precision).
+            Overlap threshold for matching boxes. The default is 0.5.
         """
         super().__init__()
         self.register_buffer('priors', priors, persistent=False)
@@ -151,20 +159,23 @@ class SSDEncoding1(nn.Module):
         # find max overlaps which has to happen separated by dimensions
         overlaps = overlaps.view(B,M,-1)
         maxPriorOverlap, iP = overlaps.max(2) # BxM
-        maxTruthOverlap, _ = overlaps.max(1) # BxP
         maxPriorOverlap = maxPriorOverlap.flatten()
-        maxTruthOverlap = maxTruthOverlap.flatten()
         # shift indices batch-wise by P
         shift = t.linspace(0, P*(B-1), B, dtype=t.int64, device=dev)
         iP.permute(1,0).add_(shift)
         iP = iP.flatten()
 
-        # filter IoU > 0.5 and set data from ground truth
+        # filter IoU > threshold and set data from ground truth
         mask = (maxPriorOverlap > self.threshold) # BM
         iP = iP[mask]
         lout = t.zeros(P*B, dtype=t.uint8, device=dev)
         bout = self.priors.repeat(B, 1)
         lout[iP] = classes[mask]
         bout[iP,:] = boxes[mask,:]
+
+        #convert boxes to ccwh format
+        cc = (bout[:,:2] + bout[:,2:])/2
+        wh = bout[:,2:] - bout[:,:2]
+        bout[:,:2], bout[:,2:] = cc, wh
 
         return frame, bout.view(B, P, 4), lout.view(B, P)
