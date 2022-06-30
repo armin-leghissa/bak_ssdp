@@ -7,11 +7,11 @@ This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 
 import env
 
-from detectors.ssd import SSDDetector
+#from detectors.ssd import SSDDetector
 from detectors import config, defaultboxes
 from data.pdestre import P5DESTRE, L, A
 from modules import transforms as TT
-from modules import networks as N
+#from modules import networks as N
 from modules.encoding import SSDEncoding0, SSDEncoding1
 from util.visual import plotBBoxes
 from util.timing import PTimer
@@ -29,8 +29,9 @@ ttrain = TT.Sequential(
     TT.SSDTrainPP(),
 )
 
+# for the original, for pedestrians not ideal box configuration, a smaller threshold performs better.
 encoder0 = SSDEncoding0(defaultboxes.ltrb(**config.SSD300_Coco))
-encoder1 = SSDEncoding1(defaultboxes.ltrb(**config.SSD300_Coco))
+encoder1 = SSDEncoding1(defaultboxes.ltrb(**config.SSD300_Coco), threshold=0.45)
 
 encoder0 = jit.script(encoder0)
 encoder1 = jit.script(encoder1)
@@ -55,7 +56,7 @@ ldtrain = DataLoader(
 )
 ldtest = DataLoader(
     dataset=dtest,
-    batch_size=4,
+    batch_size=1,
     shuffle=False,
     pin_memory=True,
     num_workers=4
@@ -123,37 +124,47 @@ def testBySampeData():
     print()
 
 
-def main(encoder=encoder0):
+def main(encoder=encoder1):
     # test encoding using real data
-    i = 0
+    i = -1
     for out in ldtest:
+        i+=1
+        #if i < 18: continue
+        if i == 25: break
         f, b, c = out
-        print("Image:", f.shape)
-        print("Boxes:", b.shape)
-        print("Class:", c.shape)
-        print()
+        # print("Image:", f.shape)
+        # print("Boxes:", b.shape)
+        # print("Class:", c.shape)
+        # print()
 
         # simulate labels in format BxM instead of BxMxL (accessories in this case)
         c = c[:,:,A.accessories]
         mask = (c > 0)
+
+        # visualize boxes
+        plotBBoxes(f, boxes=b[mask], relative=True)
+
         # use classes as ids for debugging and reidentifying
-        #c[mask]=t.linspace(1,c[mask].shape[0],c[mask].shape[0], dtype=t.uint8)
+        c[mask]=t.linspace(1,c[mask].shape[0],c[mask].shape[0], dtype=t.uint8)
         print("Input:")
         print(c[mask])
-        print()
-        print(b[mask])
-        print()
+        # print()
+        # print(b[mask])
+        #print()
         f, b, c = encoder((f,b,c))
 
         # filter results for pretty printing and testing
         mask = (c > 0)
+
+        # visualize assignments
+        # NOTE to make this visible, comment-out updating the priors in encoding.
+        plotBBoxes(f, boxes=b[mask], relative=True)
+
         print("Output:")
         print(c[mask])
+        # print()
+        # print(b[mask])
         print()
-        print(b[mask])
-        print()
-        i+=1
-        if i == 2: break
 
 
 if __name__=="__main__":
