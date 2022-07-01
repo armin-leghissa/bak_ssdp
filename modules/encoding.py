@@ -75,33 +75,36 @@ class SSDEncoding0(nn.Module):
 
         # find max overlaps which has to happen separated by dimensions
         overlaps = overlaps.view(B,M,-1)
-        maxPriorOverlap, maxPriorIdx = overlaps.max(2) # BxM
-        maxTruthOverlap, maxTruthIdx = overlaps.max(1) # BxP
+        maxPriorOverlap, iP = overlaps.max(2) # BxM
+        maxTruthOverlap, iT = overlaps.max(1) # BxP
 
-        # align indices to B*P addressing and flatten (index_xxx() only support 1D indices)
+        # align indices to B*P addressing and flatten
         sp = t.linspace(0, P*(B-1), B, dtype=t.int64, device=dev)
         st = t.linspace(0, M*(B-1), B, dtype=t.int64, device=dev)
-        maxPriorIdx.permute(1,0).add_(sp)
-        maxTruthIdx.permute(1,0).add_(st)
+        iP.permute(1,0).add_(sp)
+        iT.permute(1,0).add_(st)
         maxPriorOverlap = maxPriorOverlap.flatten()
         maxTruthOverlap = maxTruthOverlap.flatten()
-        maxPriorIdx = maxPriorIdx.flatten()
-        maxTruthIdx = maxTruthIdx.flatten()
+        iP = iP.flatten() # BM
+        iT = iT.flatten() # BP
 
-        # filter IoU > 0.5, find indices
-        mask = (maxPriorOverlap > self.threshold) # BM
-        idx = t.arange(0, B*M, dtype=t.int64, device=dev)[mask]
-        # maxTruthIdx[maxPriorIdx[idx]] = idx
+        # ensure every gt matches with its prior of max overlap (excluding padded ones)
+        valid = (classes > 0)
+        maxPriorOverlap = maxPriorOverlap[valid]
+        iP = iP[valid]
+        idx = t.arange(0, B*M, dtype=t.int64, device=dev)[valid]
+        maxTruthOverlap[iP] = 2.0
+        iT[iP] = idx
 
-        # NOTE: priorIdx may have duplicates! that's the problem!
-        maxPriorIdx = maxPriorIdx[idx]
-        maxTruthIdx = maxTruthIdx[maxPriorIdx]
-
-        # copy ground truth to ouput priors
+        # construct output tensors
         lout = t.zeros(P*B, dtype=t.uint8, device=dev)
         bout = self.priors.repeat(B, 1)
-        lout[maxPriorIdx] = classes[maxTruthIdx]
-        bout[maxPriorIdx, :] = boxes[maxTruthIdx, :]
+
+        # filter IoU > threshold, copy ground truth
+        mask = (maxTruthOverlap > self.threshold)
+        iT = iT[mask]
+        lout[mask] = classes[iT]
+        bout[mask, :] = boxes[iT, :]
 
         #convert boxes to ccwh format
         cc = (bout[:,:2] + bout[:,2:])/2
