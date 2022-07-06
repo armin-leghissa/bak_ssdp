@@ -13,6 +13,7 @@ from data.pdestre import P5DESTRE, L, A
 from modules import transforms as TT
 #from modules import networks as N
 from modules.encoding import SSDEncoding0, SSDEncoding1
+from modules.loss import SSDLoss
 from util.visual import plotBBoxes
 from util.timing import PTimer
 
@@ -35,6 +36,9 @@ encoder1 = SSDEncoding1(defaultboxes.ltrb(**config.SSD300_Coco), threshold=0.45)
 
 encoder0 = jit.script(encoder0)
 encoder1 = jit.script(encoder1)
+
+loss = SSDLoss()
+
 
 #detector = SSDDetector(optimized=True, modelfile=env.SSD301, network=N.SSD301())
 dtrain = P5DESTRE(
@@ -115,16 +119,32 @@ def testBySampeData():
     ], dtype=t.uint8)
 
     # test encoding using testdata
-    encode = SSDEncoding1(priors)
+    encode = SSDEncoding0(priors)
     f,b,c = encode((None, batch, labels))
-    print("Testdata:")
+    print("Encoded:")
     print(b)
     print(c)
     print()
-    print()
+
+    # fake predicted data: Bx4xP, BxCxP
+    P, B, C = 5, 2, len(L.labels('accessories'))
+    bp = b.clone()
+    # create one-hot data
+    cp = t.zeros((B, C, P), dtype=t.float)
+    # simulate different prediction
+    #c1 = c.clone()
+    #c1[0,4]=5
+    cp.scatter_(1, c.long().unsqueeze(1), 1.0)
+    # simulate different gt
+    #c[0,4] =5
+
+    # loss from fake-prediction and sample-gt:
+    dist = loss(bp, cp, b, c.long())
+    #dist = loss(bp, cp, bp.clone(), cp.clone())
+    print(dist)
 
 
-def main(encoder=encoder1):
+def testByRealData(encoder=encoder0):
     # test encoding using real data
     i = -1
     for out in ldtest:
@@ -166,6 +186,9 @@ def main(encoder=encoder1):
         # print(b[mask])
         print()
 
+
+def main():
+    testBySampeData()
 
 if __name__=="__main__":
     main()
