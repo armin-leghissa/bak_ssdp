@@ -31,8 +31,9 @@ class OneHotEncoding(nn.Module):
 class SSDEncoding0(nn.Module):
     """
     Batch capable SSD encoding, inspired by original implementation, NVIDIA's SSD300v1.1.
+    See also: https://github.com/amdegroot/ssd.pytorch/blob/master/layers/box_utils.py
     """
-    def __init__(self, priors, threshold=0.5):
+    def __init__(self, priors, threshold=0.5, variances=(0.1, 0.2)):
         """
         Parameters
         ----------
@@ -40,10 +41,13 @@ class SSDEncoding0(nn.Module):
             The precalculated prior boxes.
         threshold : float, optional
             Overlap threshold for matching boxes. The default is 0.5.
+        variances : Tuple[float, float]
+            Box variances for encoding. The default is (0.1, 0.2).
         """
         super().__init__()
         self.register_buffer('priors', priors, persistent=False)
         self.threshold = threshold
+        self.v0, self.v1 = variances
 
     def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
         """
@@ -58,8 +62,8 @@ class SSDEncoding0(nn.Module):
         frame : FloatTensor
             image, unchanged.
         boxes : FloatTensor
-            BxPx4, ltrb, relative.
-        classes : LongTensor
+            Bx4xP, ccwh, encoded.
+        classes : ByteTensor
             BxP.
         """
         frame, boxes, classes = x
@@ -99,6 +103,9 @@ class SSDEncoding0(nn.Module):
         # construct output tensors
         lout = t.zeros(P*B, dtype=t.uint8, device=dev)
         bout = self.priors.repeat(B, 1)
+        # ccwh elements of priors for final encoding step
+        pcc = (bout[:, :2] + bout[:, 2:]) / 2
+        pwh = bout[:, 2:] - bout[:, :2]
 
         # filter IoU > threshold, copy ground truth
         mask = (maxTruthOverlap > self.threshold)
@@ -106,19 +113,25 @@ class SSDEncoding0(nn.Module):
         lout[mask] = classes[iT]
         bout[mask, :] = boxes[iT, :]
 
-        #convert boxes to ccwh format
-        cc = (bout[:,:2] + bout[:,2:])/2
-        wh = bout[:,2:] - bout[:,:2]
-        bout[:,:2], bout[:,2:] = cc, wh
+        # convert boxes to ccwh format
+        cc = (bout[:, :2] + bout[:, 2:]) / 2
+        wh = bout[:, 2:] - bout[:, :2]
 
-        return frame, bout.view(B, P, 4), lout.view(B, P)
+        # encode boxes utilizing variances
+        cc = (cc - pcc) / (self.v0 * pwh)
+        wh = t.log(wh/pwh) / self.v1
+        bout[:, :2], bout[:, 2:] = cc, wh
+
+        # loss expects formats: Bx4xP, BxP
+        return frame, bout.view(B, 4, P), lout.view(B, P)
 
 
 class SSDEncoding1(nn.Module):
     """
     Batch capable SSD encoding, alternative, simplified implementation.
+    See also: https://github.com/amdegroot/ssd.pytorch/blob/master/layers/box_utils.py
     """
-    def __init__(self, priors, threshold=0.5):
+    def __init__(self, priors, threshold=0.5, variances=(0.1, 0.2)):
         """
         Parameters
         ----------
@@ -126,10 +139,13 @@ class SSDEncoding1(nn.Module):
             The precalculated prior boxes.
         threshold : float, optional
             Overlap threshold for matching boxes. The default is 0.5.
+        variances : Tuple[float, float]
+            Box variances for encoding. The default is (0.1, 0.2).
         """
         super().__init__()
         self.register_buffer('priors', priors, persistent=False)
         self.threshold = threshold
+        self.v0, self.v1 = variances
 
     def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
         """
@@ -144,8 +160,8 @@ class SSDEncoding1(nn.Module):
         frame : FloatTensor
             image, unchanged.
         boxes : FloatTensor
-            BxPx4, ltrb, relative.
-        classes : LongTensor
+            Bx4xP, ccwh, encoded.
+        classes : ByteTensor
             BxP.
         """
         frame, boxes, classes = x
@@ -168,17 +184,27 @@ class SSDEncoding1(nn.Module):
         iP.permute(1,0).add_(shift)
         iP = iP.flatten()
 
+        # construct output tensors
+        lout = t.zeros(P*B, dtype=t.uint8, device=dev)
+        bout = self.priors.repeat(B, 1)
+        # ccwh elements of priors for final encoding step
+        pcc = (bout[:, :2] + bout[:, 2:]) / 2
+        pwh = bout[:, 2:] - bout[:, :2]
+
         # filter IoU > threshold and set data from ground truth
         mask = (maxPriorOverlap > self.threshold) # BM
         iP = iP[mask]
-        lout = t.zeros(P*B, dtype=t.uint8, device=dev)
-        bout = self.priors.repeat(B, 1)
         lout[iP] = classes[mask]
         bout[iP,:] = boxes[mask,:]
 
         #convert boxes to ccwh format
         cc = (bout[:,:2] + bout[:,2:])/2
         wh = bout[:,2:] - bout[:,:2]
-        bout[:,:2], bout[:,2:] = cc, wh
 
-        return frame, bout.view(B, P, 4), lout.view(B, P)
+        # encode boxes utilizing variances
+        cc = (cc - pcc) / (self.v0 * pwh)
+        wh = t.log(wh/pwh) / self.v1
+        bout[:, :2], bout[:, 2:] = cc, wh
+
+        # loss expects formats: Bx4xP, BxP
+        return frame, bout.view(B, 4, P), lout.view(B, P)
