@@ -71,16 +71,19 @@ class L:
     See: http://p-destre.di.ubi.pt/download.html
     """
     def attributes():
-        return tuple(x for x in L.__dict__.keys() if not x.startswith('_'))[2:]
+        return tuple(x for x in L.__dict__.keys() if not x.startswith('_'))[3:]
+    def sizes():
+        return tuple(len(x) for x in L.__dict__.values() if isinstance(x, tuple))
     def labels(attr):
         return L.__dict__[attr]
 
     gender=(
+        'unknown',
         'male',
         'female',
-        'unknown'
     )
     age=(
+        'unknown',
         '0-11',
         '12-17',
         '18-24',
@@ -89,44 +92,44 @@ class L:
         '45-54',
         '55-64',
         '>65',
-        'unknown'
     )
     height=(
+        'unknown',
         'child',
         'short',
         'medium',
         'tall',
-        'unknown'
     )
     body=(
+        'unknown',
         'thin',
         'medium',
         'fat',
-        'unknown'
     )
     ethnicity=(
+        'unknown',
         'white',
         'black',
         'asian',
         'indian',
-        'unknown'
     )
     haircolor=(
+        'unknown',
         'black',
         'brown',
         'blond',
         'red',
         'gray',
         'occluded',
-        'unknown'
     )
     glasses=(
+        'unknown',
         'optical',
         'sun',
         'none',
-        'unknown'
     )
     accessories=(
+        'unknown',
         'bag',
         'backpack',
         'trolley bag',
@@ -134,9 +137,9 @@ class L:
         'sport bag',
         'market bag',
         'nothing',
-        'unknown'
     )
     action=(
+        'trading',
         'walking',
         'running',
         'standing',
@@ -150,7 +153,6 @@ class L:
         'fighting',
         'dating',
         'offending',
-        'trading'
     )
 
 

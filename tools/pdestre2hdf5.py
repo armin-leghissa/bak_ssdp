@@ -7,7 +7,7 @@ This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 """
 
 import env
-from data.pdestre import F
+from data.pdestre import F, L
 
 import csv
 import h5py
@@ -20,6 +20,8 @@ from sortedcontainers import SortedSet, SortedDict
 annotations = env.DATA_PDESTRE/'annotation'
 videos      = env.DATA_PDESTRE/'videos'
 hdf5        = env.DATA_PDESTRE/'annotation.hdf5'
+
+csizes = np.array(L.sizes(), dtype=np.uint8)
 
 
 def parseTracks():
@@ -63,8 +65,9 @@ def parseTrack(track, data, tname):
     # each row is a frame annotation
     for row in data:
         frame = int(row[F.frame])
-        # category classes
+        # attribute classes (rotate right, therefore the 'unknown' label gets index=0)
         cvector = np.fromiter((int(row[a]) for a in F.attributes()), dtype=np.uint8)
+        cvector = (cvector+1)%csizes
         # ltwh format
         bvector = np.fromiter((float(row[c]) for c in F.coords()), dtype=np.float32)
         # ltrb = p1p2 format, needed by SSD
