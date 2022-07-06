@@ -59,12 +59,24 @@ def pieCharts():
         plt.tight_layout(pad=0)
         plt.show()
 
+def printWeights(name, weights):
+    print(f"weights {name}:")
+    print(weights.to_numpy())
+    print()
+
 def barCharts():
     for attrib in L.attributes():
         series = getSeries(attrib, normalize=False)
-        seriesn = series/data.shape[0]*100
+        seriesp = series/data.shape[0]
+        seriesn = seriesp*100
         print()
         print(series)
+        print()
+        printWeights("invP", 1.0-seriesp)
+        # printWeights("ins", 1/series)
+        # printWeights("isns", 1/np.sqrt(series))
+        # printWeights("xn", series.sum()/series)
+        printWeights("xNn", series.sum()/(series.size*series))
         ax = seriesn.plot(kind='bar', rot=-30, zorder=3)
         ax.set_title(f"Attribute '{attrib}'")
         ax.set_ylabel("Frequency [%]")
@@ -90,6 +102,7 @@ def description():
 
 
 def main():
+    np.set_printoptions(precision=4, linewidth=120)
     global attributes
     global data
     duration.begin()
