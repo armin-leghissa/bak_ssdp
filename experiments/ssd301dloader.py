@@ -7,11 +7,9 @@ This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 
 import env
 
-#from detectors.ssd import SSDDetector
 from detectors import config, defaultboxes
 from data.pdestre import P5DESTRE, L, A
 from modules import transforms as TT
-#from modules import networks as N
 from modules.encoding import SSDEncoding0, SSDEncoding1
 from modules.loss import SSDLoss
 from util.visual import plotBBoxes
@@ -77,18 +75,6 @@ def view(i):
     im, b, c = dtrain[i]
     print(f"fetch image: {duration}")
     plotBBoxes(im, boxes=b, classes=c.T[A.accessories], labels=L.accessories, relative=True)
-
-
-# def detect(i):
-#     """
-#     Run and plot samples from pdestre dtrainset.
-#     """
-#     duration.begin()
-#     im, _, _ = dtrain[i]
-#     print(f"fetch image: {duration}")
-#     boxes, classes, scores, bindex = detector.run(im)
-#     print(f"detections: {len(scores)}, {duration}")
-#     plotBBoxes(im, boxes=boxes, classes=classes, confidences=scores, labels=detector.labels, relative=True)
 
 
 def testBySampeData():

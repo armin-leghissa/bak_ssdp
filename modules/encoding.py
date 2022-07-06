@@ -7,25 +7,10 @@ This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 """
 
 
-from data.pdestre import L, A
-
 from typing import Tuple
 import torch as t
-import torch.nn.functional as F
 from torch import nn, Tensor
 from torchvision import ops as O
-
-
-class OneHotEncoding(nn.Module):
-    def __init__(self, attributes=(A.gender, A.body, A.ethnicity)):
-        super().__init__()
-        sizes = t.tensor((len(L.attributes()[a]) for a in attributes), dtype=t.uint8)
-        nclasses = attributes.prod()
-        # make it sensitive to .to(device,dtype) calls, but not for state_dict and training
-        self.register_buffer('nclasses', nclasses, persistent=False)
-
-    def forward(self, x):
-        return x
 
 
 class SSDEncoding0(nn.Module):
@@ -129,6 +114,7 @@ class SSDEncoding0(nn.Module):
 class SSDEncoding1(nn.Module):
     """
     Batch capable SSD encoding, alternative, simplified implementation.
+    NOTE: this algorithm is experimental and produces different results.
     See also: https://github.com/amdegroot/ssd.pytorch/blob/master/layers/box_utils.py
     """
     def __init__(self, priors, threshold=0.5, variances=(0.1, 0.2)):
