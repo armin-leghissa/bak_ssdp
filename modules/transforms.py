@@ -257,6 +257,7 @@ class SSDEvalDataPreprocess(nn.Module):
     """
     Dataset preprocess for evaluation.
     Performs the minimum required transforms crop and resize and pads boxes.
+    It is intended for usage in dataset preprocess, before batch sampling.
     """
     def __init__(self, size=(300,300)):
         super().__init__()
@@ -274,17 +275,19 @@ class SSDEvalDataPreprocess(nn.Module):
 class SSDTrainDataPreprocess(nn.Module):
     """
     Dataset preprocess for training.
-    Performs augmentation transforms crop and resize, randomly.
+    Performs augmentation transforms crop and resize randomly and pads boxes.
     It is intended for usage in dataset preprocess, before batch sampling.
     """
     def __init__(self, size=(300,300)):
         super().__init__()
         self.crop = SSDBottomRandCrop()
         self.resize = T.Resize(size, antialias=True)
+        self.padding = TargetPadding()
 
     def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
         frame, boxes, classes = self.crop(x)
         frame = self.resize(frame)
+        boxes, classes = self.padding((boxes, classes))
         return frame, boxes, classes
 
 
