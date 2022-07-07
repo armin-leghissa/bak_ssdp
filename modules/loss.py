@@ -29,10 +29,10 @@ class SSDLoss(nn.Module):
             Negative-to-positive ratio for hard negative mining. The default is 3.
         """
         super().__init__()
-        self.loc_loss = nn.SmoothL1Loss(reduce=False)
+        self.loc_loss = nn.SmoothL1Loss(reduction='none')
 
         # TODO: initialize providing weights from unbalanced classes.
-        self.con_loss = nn.CrossEntropyLoss(reduce=False)
+        self.con_loss = nn.CrossEntropyLoss(reduction='none')
         self.ratio = ratio
 
 
