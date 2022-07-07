@@ -266,8 +266,8 @@ class LabelEncodeSimple(nn.Module):
 
 class SSDInfDataPreprocess(nn.Module):
     """
-    Dataset preprocess for inference.
-    Performs the minimum required transforms crop and resize.
+    Dataset preprocess for inference only.
+    Performs the minimum required transforms crop and resize, no padding.
     """
     def __init__(self, size=(300,300)):
         super().__init__()
@@ -280,38 +280,18 @@ class SSDInfDataPreprocess(nn.Module):
         return frame, boxes, classes
 
 
-class SSDEvalDataPreprocess(nn.Module):
+class SSDTrainEvalDataPreprocess(nn.Module):
     """
-    Dataset preprocess for evaluation.
-    Performs the minimum required transforms crop and resize and pads boxes.
+    Dataset preprocess for training/evaluation.
+    Performs augmentation transforms crop and resize randomly/fixed and target padding.
     It is intended for usage in dataset preprocess, before batch sampling.
     """
-    def __init__(self, size=(300,300)):
+    def __init__(self, size=(300,300), getlabels=LabelEncodeSimple(), training=True):
         super().__init__()
-        self.crop = SSDBottomCenterCrop()
+        self.crop = (SSDBottomRandCrop() if training else SSDBottomCenterCrop())
         self.resize = T.Resize(size, antialias=True)
-        self.padding = TargetPadding()
-
-    def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
-        frame, boxes, classes = self.crop(x)
-        frame = self.resize(frame)
-        boxes, classes = self.padding((boxes, classes))
-        return frame, boxes, classes
-
-
-class SSDTrainDataPreprocess(nn.Module):
-    """
-    Dataset preprocess for training.
-    Performs augmentation transforms crop and resize randomly and pads boxes.
-    It is intended for usage in dataset preprocess, before batch sampling.
-    """
-    def __init__(self, size=(300,300), getlabels=LabelEncodeSimple()):
-        super().__init__()
-        self.crop = SSDBottomRandCrop()
-        self.resize = T.Resize(size, antialias=True)
-        self.padding = TargetPadding()
         self.getlabels = getlabels
-
+        self.padding = TargetPadding()
 
     def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
         frame, boxes, classes = self.crop(x)
@@ -326,8 +306,9 @@ class SSDEvalPP(nn.Module):
     Transformations for evaluation. No augmentations needed.
     It is intended for usage on batches coming from dataloader.
     """
-    def __init__(self):
+    def __init__(self, visual=False):
         super().__init__()
+        self.visual = visual
         self.convert = SSDFloatImage(device='cuda')
         self.normalize=T.Normalize(mean=NORM_MEAN, std=NORM_STD)
 

@@ -30,7 +30,7 @@ datapp = nn.Sequential(
 # special preprocessor for ssd data (supports tuple of tensors)
 data5pp = TT.Sequential(
     TT.SSDFloatImage(device=device('cuda')),
-    TT.SSDTrainDataPreprocess(),
+    TT.SSDTrainEvalDataPreprocess(getlabels=TT.LabelEncodeSimple(attribute=A.accessories)),
     TT.SSDTrainPP(),
 )
 
@@ -48,7 +48,7 @@ def view(i):
     duration.begin()
     im, b, c = data5[i]
     print(f"fetch image: {duration}")
-    plotBBoxes(im, boxes=b, classes=c.T[A.accessories], labels=L.accessories, relative=True)
+    plotBBoxes(im, boxes=b, classes=c, labels=L.accessories, relative=True)
 
 
 def run(i):

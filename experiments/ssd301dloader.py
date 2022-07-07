@@ -41,12 +41,12 @@ loss = SSDLoss()
 #detector = SSDDetector(optimized=True, modelfile=env.SSD301, network=N.SSD301())
 dtrain = P5DESTRE(
     env.DATA_PDESTRE,
-    transform=TT.SSDTrainDataPreprocess(),
+    transform=TT.SSDTrainEvalDataPreprocess(),
     training=True
 )
 dtest = P5DESTRE(
     env.DATA_PDESTRE,
-    transform=TT.SSDEvalDataPreprocess(),
+    transform=TT.SSDTrainEvalDataPreprocess(training=False),
     testing=True
 )
 ldtrain = DataLoader(
@@ -74,7 +74,7 @@ def view(i):
     duration.begin()
     im, b, c = dtrain[i]
     print(f"fetch image: {duration}")
-    plotBBoxes(im, boxes=b, classes=c.T[A.accessories], labels=L.accessories, relative=True)
+    plotBBoxes(im, boxes=b, classes=c, labels=L.accessories, relative=True)
 
 
 def testBySampeData():
@@ -143,8 +143,6 @@ def testByRealData(encoder=encoder0):
         # print("Class:", c.shape)
         # print()
 
-        # simulate labels in format BxM instead of BxMxL (accessories in this case)
-        c = c[:,:,A.accessories]
         mask = (c > 0)
 
         # visualize boxes
@@ -164,6 +162,7 @@ def testByRealData(encoder=encoder0):
 
         # visualize assignments
         # NOTE to make this visible, comment-out updating the priors in encoding.
+        # NOTE also the output shape of the encoder should be BxPx4 and BxP, respectively.
         plotBBoxes(f, boxes=b[mask], relative=True)
 
         print("Output:")
