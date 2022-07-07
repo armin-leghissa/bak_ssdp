@@ -229,12 +229,39 @@ class TargetPadding(nn.Module):
     def forward(self, x:Tuple[Tensor, Tensor]):
         boxes, classes = x
         num, b = boxes.size()
-        c=classes.size(-1)
+        if classes.dim() == 2:
+            c=classes.size(-1)
+            cout = torch.zeros((self.max_num, c), dtype=classes.dtype, device=classes.device)
+        else:
+            cout = torch.zeros(self.max_num, dtype=classes.dtype, device=classes.device)
         bout = torch.zeros((self.max_num, b), dtype=boxes.dtype, device=boxes.device)
-        cout = torch.zeros((self.max_num, c), dtype=classes.dtype, device=classes.device)
         bout[:num] = boxes[:num]
         cout[:num] = classes[:num]
         return bout, cout
+
+
+class LabelEncodeSimple(nn.Module):
+    """
+    Label encoding simply by selecting one appropriate attribute.
+    """
+    def __init__(self, attribute=3):
+        super().__init__()
+        self.attribute = attribute
+
+    def forward(self, x):
+        """
+        Parameters
+        ----------
+        x : ByteTensor, NxL
+            All labels, for all attributes from PDESTRE dataset.
+
+        Returns
+        -------
+        x : ByteTensor, N
+            Labels for selected attribute only.
+        """
+        x = x[:,self.attribute]
+        return x
 
 
 class SSDInfDataPreprocess(nn.Module):
@@ -278,15 +305,18 @@ class SSDTrainDataPreprocess(nn.Module):
     Performs augmentation transforms crop and resize randomly and pads boxes.
     It is intended for usage in dataset preprocess, before batch sampling.
     """
-    def __init__(self, size=(300,300)):
+    def __init__(self, size=(300,300), getlabels=LabelEncodeSimple()):
         super().__init__()
         self.crop = SSDBottomRandCrop()
         self.resize = T.Resize(size, antialias=True)
         self.padding = TargetPadding()
+        self.getlabels = getlabels
+
 
     def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
         frame, boxes, classes = self.crop(x)
         frame = self.resize(frame)
+        if self.getlabels is not None: classes = self.getlabels(classes)
         boxes, classes = self.padding((boxes, classes))
         return frame, boxes, classes
 

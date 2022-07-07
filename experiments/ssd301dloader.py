@@ -172,9 +172,25 @@ def testByRealData(encoder=encoder0):
         # print(b[mask])
         print()
 
+def testLdTrain():
+    i = -1
+    for out in ldtrain:
+        i+=1
+        if i == 3: break
+        f, b, c = out
+        print("Image:", f.shape)
+        print("Boxes:", b.shape)
+        print("Class:", c.shape)
+        print()
+        f, b, c = encoder0(out)
+        print("Image:", f.shape)
+        print("Boxes:", b.shape)
+        print("Class:", c.shape)
+        print()
+
 
 def main():
-    testBySampeData()
+    testLdTrain()
 
 if __name__=="__main__":
     main()
