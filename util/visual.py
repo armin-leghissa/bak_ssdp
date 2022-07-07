@@ -20,6 +20,9 @@ def ensureImage(img):
     # if we have a single tensor img with 3 channels, we must convert it first
     if isinstance(img, torch.Tensor):
         img = img.detach()
+        if img.min() < 0:
+            # denormalize
+            img = (img*0.224+0.5).clamp(0,1)
         shape = img.shape
         if len(shape) == 3:
             if shape[0] == 3:
