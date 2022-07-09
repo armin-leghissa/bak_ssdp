@@ -148,23 +148,19 @@ class SSD301(nn.Module):
     It has a simplified loop in forward() in order to foster execution speed.
     NOTE: simplification afforded change of parameters, so the model file is not compatible to the original one.
     """
-    def __init__(self, backbone=ResNet('resnet50')):
+    def __init__(self, nlabels=81, npriors=(4, 6, 6, 6, 4, 4), backbone=ResNet('resnet50')):
         super().__init__()
-        self.label_num = 81  # number of COCO classes
-        self.num_defaults = [4, 6, 6, 6, 4, 4]
+        self.nlabels = nlabels
+        self.npriors = npriors
         self.feature_blocks = nn.ModuleList((backbone,))
         self.loc = nn.ModuleList()
         self.conf = nn.ModuleList()
 
-        self._build_additional_features()
-
-        for nd, oc in zip(self.num_defaults, self.feature_blocks[0].out_channels):
-            self.loc.append(nn.Conv2d(oc, nd * 4, kernel_size=3, padding=1))
-            self.conf.append(nn.Conv2d(oc, nd * self.label_num, kernel_size=3, padding=1))
-
+        self._build_additional_layers()
+        self._build_regression_layers()
         self._init_weights()
 
-    def _build_additional_features(self):
+    def _build_additional_layers(self):
         input_size = self.feature_blocks[0].out_channels
         for i, (input_size, output_size, channels) in enumerate(zip(input_size[:-1], input_size[1:], [256, 256, 128, 128, 128])):
             if i < 3:
@@ -188,9 +184,20 @@ class SSD301(nn.Module):
 
             self.feature_blocks.append(layer)
 
-    def _init_weights(self):
-        # block 0 is the backbone and therefore excluded
-        layers = [*self.feature_blocks[1:], *self.loc, *self.conf]
+    def _build_regression_layers(self, transferlearning=False):
+        if transferlearning:
+            self.loc = nn.ModuleList()
+            self.conf = nn.ModuleList()
+        for np, oc in zip(self.npriors, self.feature_blocks[0].out_channels):
+            self.loc.append(nn.Conv2d(oc, np * 4, kernel_size=3, padding=1))
+            self.conf.append(nn.Conv2d(oc, np * self.nlabels, kernel_size=3, padding=1))
+
+    def _init_weights(self, transferlearning=False):
+        if transferlearning:
+            layers = [*self.loc, *self.conf]
+        else:
+            # block 0 is the backbone and therefore excluded
+            layers = [*self.feature_blocks[1:], *self.loc, *self.conf]
         for layer in layers:
             for param in layer.parameters():
                 if param.dim() > 1: nn.init.xavier_uniform_(param)
@@ -220,7 +227,7 @@ class SSD301(nn.Module):
             n = x.size(0)
             # pass through location and confidence layers produces: Nx4xS, Nx81xS
             locs.append(loc(x).reshape(n, 4, -1))
-            confs.append(conf(x).reshape(n, self.label_num, -1))
+            confs.append(conf(x).reshape(n, self.nlabels, -1))
 
         # SSD300 returns 2 tensors for locations and confidences: Nx4x8732, Nx81x8732
         locs  = torch.cat(locs, 2).contiguous()
