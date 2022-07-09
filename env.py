@@ -9,11 +9,14 @@ Created on Sat Oct 16 14:41:39 2021
 
 from pathlib import Path
 
+# base path: align according your environment
 BASE=Path().cwd()
+MODELPATH=BASE/"models"
+
 
 # model file locations
-MODELPATH=BASE/"models"
 SSD300_ORIGINAL=MODELPATH/"nvidia_ssdpyt_amp_200703.pt"
+SSD300=MODELPATH/"nvidia_ssd_300.pt"
 SSD301=MODELPATH/"nvidia_ssd_301.pt"
 SSD300_PEDESTRIAN=MODELPATH/"nvidia_ssd_pedestrian.pt"
 

@@ -34,7 +34,8 @@ data5pp = TT.Sequential(
     TT.SSDTrainPP(),
 )
 
-detector21 = SSDDetector(optimized=True, modelfile=env.SSD301, network=N.SSD301())
+detector = SSDDetector(optimized=True, modelfile=env.SSD301, network=N.SSD301())
+#detector = SSDDetector(optimized=True) # original, unified ssd300 for comparison
 data = FolderSet2(env.DATA_1TEST, transform=datapp)
 data5 = P5DESTRE(env.DATA_PDESTRE, transform=data5pp)
 
@@ -58,9 +59,9 @@ def run(i):
     duration.begin()
     im, _ = data[i]
     print(f"fetch image: {duration}")
-    boxes, classes, scores, bindex = detector21.run(im)
+    boxes, classes, scores, bindex = detector.run(im)
     print(f"detections: {len(scores)}, {duration}")
-    plotBBoxes(im, boxes=boxes, classes=classes, confidences=scores, labels=detector21.labels, relative=True)
+    plotBBoxes(im, boxes=boxes, classes=classes, confidences=scores, labels=detector.labels, relative=True)
 
 
 def run5(i):
@@ -70,9 +71,9 @@ def run5(i):
     duration.begin()
     im, _, _ = data5[i]
     print(f"fetch image: {duration}")
-    boxes, classes, scores, bindex = detector21.run(im)
+    boxes, classes, scores, bindex = detector.run(im)
     print(f"detections: {len(scores)}, {duration}")
-    plotBBoxes(im, boxes=boxes, classes=classes, confidences=scores, labels=detector21.labels, relative=True)
+    plotBBoxes(im, boxes=boxes, classes=classes, confidences=scores, labels=detector.labels, relative=True)
 
 
 def main():

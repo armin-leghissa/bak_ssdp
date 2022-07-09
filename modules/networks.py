@@ -2,6 +2,7 @@
 Created on Sun May 22 15:48:33 2022
 @author: armin
 
+SSD network modules.
 This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 """
 
@@ -132,8 +133,8 @@ class SSD300(nn.Module):
             f = detection_feed[i]
             n = f.size(0)
             # Shape the classifier to the view of bboxes: Nx4xS, Nx81xS
-            locs.append(l(f).view(n, 4, -1))
-            confs.append(c(f).view(n, self.label_num, -1))
+            locs.append(l(f).reshape(n, 4, -1))
+            confs.append(c(f).reshape(n, self.label_num, -1))
 
         # SSD300 returns 2 tensors for locations and confidences: Nx4x8732, Nx81x8732
         locs  = torch.cat(locs, 2).contiguous()

@@ -23,6 +23,7 @@ class SSDDetector():
     """
     New nn.Module based detector (inference only) for SSD/SSDP.
     This simply glues preprocess, SSD network and decoding/postprocessing together and performs optimization.
+    NOTE: the detector relies on the unified model format, see /tools/ssdUnify.py
     """
     def __init__(
             self,
@@ -31,27 +32,26 @@ class SSDDetector():
             # https://discuss.pytorch.org/t/how-to-preprocess-input-for-pre-trained-networks/683
             preprocess=T.Normalize(mean=(0.485, 0.456, 0.406), std=(0.229, 0.224, 0.225)),
             postprocess=None,
-            modelfile=env.SSD300_ORIGINAL,
+            modelfile=env.SSD300,
             network=N.SSD300(),
-            optimized=False
+            optimized=True
         ):
         self.optimized=optimized
 
         # load model
         model = torch.load(modelfile)
         network.load_state_dict(model['model'])
-        labels = model['label_map']
-        del labels[0] # we don't need the 'background' label for classifying.
-        self.labels = tuple(labels.values())
+        # we don't need the 'background' label for classifying.
+        self.labels = model['labels'][1:]
 
         # create processor pipeline
         process = nn.Sequential()
         if preprocess: process.append(preprocess)
         process.append(network)
         if postprocess is None:
-            process.append(D.BBoxDecode(defaultboxes.xywh(**config.SSD300_Coco)))
-            process.append(D.FilterNMS2(iou_treshold=0.45))
-            process.append(D.PostProcess(minprob=0.2))
+            process.append(D.BBoxDecode(defaultboxes.xywh(**config.SSD300_PDESTRE)))
+            process.append(D.FilterNMS2(iou_treshold=0.5))
+            process.append(D.PostProcess(topk=64, minprob=0.3))
         else:
             for p in postprocess:
                 process.append(p)
