@@ -1,11 +1,13 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """
-Utilities for visual tasks like plotting and visualisation.
-
 Created on Tue Apr  5 18:39:06 2022
 @author: armin
+
+Utilities for visual tasks like plotting and visualisation.
+This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 """
+
+
+import constants as C
 
 import torch
 from torchvision import transforms as T
@@ -20,20 +22,30 @@ def ensureImage(img):
     # if we have a single tensor img with 3 channels, we must convert it first
     if isinstance(img, torch.Tensor):
         img = img.detach()
-        if img.min() < 0:
-            # denormalize
-            img = (img*0.224+0.5).clamp(0,1)
+        dev = img.device
         shape = img.shape
         if len(shape) == 3:
             if shape[0] == 3:
                 # RGB 3 channel image
+                if img.min() < 0:
+                    # denormalize
+                    std = torch.tensor(C.NORM_STD, device=dev)
+                    mean = torch.tensor(C.NORM_MEAN, device=dev)
+                    img = (img.permute(1,2,0)*std+mean).permute(2,0,1)
                 img = tensor2Img(img)
             elif shape[0] == 1:
                 # greyscale with extra dim
+                if img.min() < 0: img = (img*0.5+0.5).clamp(0.,1.)
                 img = img.squeeze()
         elif (len(shape) == 4) and (shape[0] == 1):
             # RGB with extra dim
-            img = tensor2Img(img.squeeze())
+            img = img.squeeze()
+            if img.min() < 0:
+                # denormalize
+                std = torch.tensor(C.NORM_STD, device=dev)
+                mean = torch.tensor(C.NORM_MEAN, device=dev)
+                img = (img.permute(1,2,0)*std+mean).permute(2,0,1)
+            img = tensor2Img(img)
 
     # graymap tensor images or PIL images can be printed directly
     return img
