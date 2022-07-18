@@ -22,6 +22,8 @@ SSD301=MODELPATH/"nvidia_ssd_301.pt"
 # SSDP301 based models:
 # version 1: unbalanced classes, unaligned prior boxes
 SSDP301=MODELPATH/"ssdp301.pt"
+SSDP301u0=MODELPATH/"ssdp301_unbalanced0.pt"
+SSDP301u1=MODELPATH/"ssdp301_unbalanced1.pt"
 
 # experimental models
 SDD_SIMPLE=MODELPATH/"sdd_simple.pt"

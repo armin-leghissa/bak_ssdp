@@ -27,7 +27,7 @@ datapp = TT.Sequential(
 
 # ssdp detector for 'body' attribute, nlabels=4, including background label.
 #detector = SSDDetector(optimized=False, modelfile=env.SSDP301, network=N.SSD301(nlabels=4), postprocess=[] )
-detector = SSDDetector(optimized=False, modelfile=env.SSDP301, network=N.SSD301(nlabels=4))
+detector = SSDDetector(optimized=False, modelfile=env.SSDP301u1, network=N.SSD301(nlabels=4))
 data = P5DESTRE(env.DATA_PDESTRE, transform=datapp)
 
 duration = PTimer()
