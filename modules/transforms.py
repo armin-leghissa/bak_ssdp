@@ -230,7 +230,7 @@ class TargetPadding(nn.Module):
     Zero padding of input tensors to given max.
     This is needed for batching.
     """
-    def __init__(self, max_num=32):
+    def __init__(self, max_num=40):
         super().__init__()
         self.max_num = max_num
 
