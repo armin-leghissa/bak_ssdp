@@ -52,7 +52,7 @@ class SSDLoss(nn.Module):
         sl1 = (mask.float()*sl1).sum(dim=1)
 
         # hard negative mining
-        con = self.con_loss(plabel, glabel)
+        con = self.con_loss(plabel, glabel.long())
 
         # positive mask will never selected
         con_neg = con.clone()
