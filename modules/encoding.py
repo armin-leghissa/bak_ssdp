@@ -7,9 +7,8 @@ This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 """
 
 
-from typing import Tuple
 import torch as t
-from torch import nn, Tensor
+from torch import nn
 from torchvision import ops as O
 
 
@@ -34,24 +33,22 @@ class SSDEncoding0(nn.Module):
         self.threshold = threshold
         self.v0, self.v1 = variances
 
-    def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
+    def forward(self, boxes, classes):
         """
         Parameters
         ----------
-        x : Tuple[Tensor, Tensor, Tensor]
-            3 tensors: images, boxes, classes.
-            images: BxCxHxW, boxes: BxMx4, ltrb, relative, classes: BxM
+        boxes : FloatTensor
+            bounding boxes: BxMx4, ltrb, relative.
+        classes : ByteTensor
+            class indices: BxM.
 
         Returns
         -------
-        frame : FloatTensor
-            image, unchanged.
         boxes : FloatTensor
             Bx4xP, ccwh, encoded.
         classes : ByteTensor
             BxP.
         """
-        frame, boxes, classes = x
         # Batchsize, Maxsize (from padding) and Priors (count for one image)
         B, M = boxes.shape[:2]
         P = self.priors.shape[0]
@@ -108,7 +105,7 @@ class SSDEncoding0(nn.Module):
         bout[:, :2], bout[:, 2:] = cc, wh
 
         # loss expects formats: Bx4xP, BxP
-        return frame, bout.view(B, 4, P), lout.view(B, P)
+        return bout.view(B, 4, P), lout.view(B, P)
 
 
 class SSDEncoding1(nn.Module):
@@ -133,24 +130,22 @@ class SSDEncoding1(nn.Module):
         self.threshold = threshold
         self.v0, self.v1 = variances
 
-    def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
+    def forward(self, boxes, classes):
         """
         Parameters
         ----------
-        x : Tuple[Tensor, Tensor, Tensor]
-            3 tensors: images, boxes, classes.
-            images: BxCxHxW, boxes: BxMx4, ltrb, relative, classes: BxM
+        boxes : FloatTensor
+            bounding boxes: BxMx4, ltrb, relative.
+        classes : ByteTensor
+            class indices: BxM.
 
         Returns
         -------
-        frame : FloatTensor
-            image, unchanged.
         boxes : FloatTensor
             Bx4xP, ccwh, encoded.
         classes : ByteTensor
             BxP.
         """
-        frame, boxes, classes = x
         # Batchsize, Maxsize (from padding) and Priors (count for one image)
         B, M = boxes.shape[:2]
         P = self.priors.shape[0]
@@ -193,4 +188,4 @@ class SSDEncoding1(nn.Module):
         bout[:, :2], bout[:, 2:] = cc, wh
 
         # loss expects formats: Bx4xP, BxP
-        return frame, bout.view(B, 4, P), lout.view(B, P)
+        return bout.view(B, 4, P), lout.view(B, P)

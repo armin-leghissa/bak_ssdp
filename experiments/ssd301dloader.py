@@ -8,14 +8,13 @@ This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 import env
 
 from detectors import config, defaultboxes
-from data.pdestre import P5DESTRE, L, A
+from data.pdestre import P5DESTRE, L
 from modules import transforms as TT
 from modules.encoding import SSDEncoding0, SSDEncoding1
 from modules.loss import SSDLoss
 from util.visual import plotBBoxes
 from util.timing import PTimer
 
-#from torchvision import transforms as T
 from torch.utils.data import DataLoader
 from torch import jit
 import torch as t
@@ -106,7 +105,7 @@ def testBySampeData():
 
     # test encoding using testdata
     encode = SSDEncoding0(priors)
-    f,b,c = encode((None, batch, labels))
+    b,c = encode(batch, labels)
     print("Encoded:")
     print(b)
     print(c)
@@ -155,7 +154,7 @@ def testByRealData(encoder=encoder0):
         # print()
         # print(b[mask])
         #print()
-        f, b, c = encoder((f,b,c))
+        b, c = encoder(b,c)
 
         # filter results for pretty printing and testing
         mask = (c > 0)
@@ -181,7 +180,7 @@ def testLdTrain():
         print("Boxes:", b.shape)
         print("Class:", c.shape)
         print()
-        f, b, c = encoder0(out)
+        b, c = encoder0(b, c)
         print("Image:", f.shape)
         print("Boxes:", b.shape)
         print("Class:", c.shape)
