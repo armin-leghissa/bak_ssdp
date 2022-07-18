@@ -13,7 +13,7 @@ import numpy as np
 from math import sqrt
 
 
-def xywh(fig_size, feat_size, steps, scales, aspect_ratios):
+def xywh(fig_size, feat_size, steps, scales, aspect_ratios, clamp=True):
     """
     Calculate default boxes in xywh format, acoording given config.
     According to https://github.com/weiliu89/caffe
@@ -39,7 +39,7 @@ def xywh(fig_size, feat_size, steps, scales, aspect_ratios):
                 default_boxes.append((cx, cy, w, h))
 
     dboxes = torch.tensor(default_boxes, dtype=torch.float)
-    dboxes.clamp_(min=0, max=1)
+    if clamp: dboxes.clamp_(min=0, max=1)
     return dboxes
 
 
@@ -47,10 +47,11 @@ def ltrb(fig_size, feat_size, steps, scales, aspect_ratios):
     """
     For IoU calculation: default boxes in ltrb format.
     """
-    dboxes = xywh(fig_size, feat_size, steps, scales, aspect_ratios)
+    dboxes = xywh(fig_size, feat_size, steps, scales, aspect_ratios, clamp=False)
     dboxes_ltrb = dboxes.clone()
     dboxes_ltrb[:, 0] = dboxes[:, 0] - 0.5 * dboxes[:, 2]
     dboxes_ltrb[:, 1] = dboxes[:, 1] - 0.5 * dboxes[:, 3]
     dboxes_ltrb[:, 2] = dboxes[:, 0] + 0.5 * dboxes[:, 2]
     dboxes_ltrb[:, 3] = dboxes[:, 1] + 0.5 * dboxes[:, 3]
+    dboxes_ltrb.clamp_(min=0, max=1)
     return dboxes_ltrb

@@ -134,6 +134,9 @@ class SSDBottomCenterCrop(nn.Module):
         b-=torch.tensor((l, t, l, t), dtype=torch.float, device=f.device)
         b/=s
 
+        # clip boxes overlapping the crop window to get valid coords within range [0..1].
+        b.clamp_(0., 1.)
+
         return f, b, c
 
 
@@ -192,6 +195,9 @@ class SSDBottomRandCrop(nn.Module):
         b*=torch.tensor((w, h, w, h), dtype=torch.float, device=f.device)
         b-=torch.tensor((l, t, l, t), dtype=torch.float, device=f.device)
         b/=s
+
+        # clip boxes overlapping the crop window to get valid coords within range [0..1].
+        b.clamp_(0., 1.)
 
         return f, b, c
 
