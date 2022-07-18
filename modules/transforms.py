@@ -213,7 +213,14 @@ class SSDRandomMirror(nn.Module):
     def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
         frame, boxes, classes = x
         if bool(torch.rand(1)<self.p):
-            boxes[:,0], boxes[:,2] = 1.0-boxes[:,2], 1.0-boxes[:,0]
+            # NOTE: because of too many views of views, this complicated way is necessary.
+            shape = boxes.shape
+            boxes = boxes.view(-1, 4)
+            x1, x2 = boxes[:,0], boxes[:,2]
+            m = classes.view(-1) > 0
+            # only flip valid boxes, omit dummies from padding
+            x1[m], x2[m] = 1.0-x2[m], 1.0-x1[m]
+            boxes = boxes.view(shape)
             frame = F.hflip(frame)
         return frame, boxes, classes
 
