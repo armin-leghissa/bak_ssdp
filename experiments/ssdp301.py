@@ -9,7 +9,7 @@ This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 import env
 
 from detectors.ssd import SSDDetector
-from data.pdestre import P5DESTRE
+from data.pdestre import P5DESTRE, L
 from modules import transforms as TT
 from modules import networks as N
 from util.visual import plotBBoxes
@@ -40,7 +40,8 @@ def view(i):
     duration.begin()
     im, b, c = data[i]
     print(f"fetch image: {duration}")
-    plotBBoxes(im, boxes=b, classes=c, labels=detector.labels, relative=True)
+    # we cannot use the labels from detector, because it removes the background label.
+    plotBBoxes(im, boxes=b, classes=c, labels=L.body, relative=True)
 
 
 def analyze(i):
