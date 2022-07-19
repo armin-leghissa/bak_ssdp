@@ -122,9 +122,7 @@ class SSDTrainer:
         self._init_loaders(trainset, testset)
 
     def _init_network(self, modelpath):
-        model = torch.load(modelpath)
-        self.network.load_state_dict(model['model'])
-        self.labels = model['labels']
+        self.load(modelpath)
 
         # freeze all but regression layers, which we want to train.
         for param in self.network.feature_blocks.parameters():
@@ -180,13 +178,14 @@ class SSDTrainer:
         w = os.cpu_count()
         bstrain = self.parameters.batchsize
         #bstest  = 2*bstrain
-        self.trainloader = DataLoader(trainset, batch_size=bstrain, pin_memory=True, num_workers=w, shuffle=False)
-        #self.testloader  = DataLoader(testset, batch_size=bstest, pin_memory=True, num_workers=w, shuffle=True)
+        self.trainloader = DataLoader(trainset, batch_size=bstrain, pin_memory=True, num_workers=2, shuffle=True)
+        #self.testloader  = DataLoader(testset, batch_size=bstest, pin_memory=True, num_workers=w, shuffle=False)
 
     def train_epoch(self, iteration):
         duration = Timer(millis=False)
         losses = []
         data = iter(self.trainloader)
+        n = 10*(32/self.parameters.batchsize)
 
         while True:
             try:
@@ -195,19 +194,22 @@ class SSDTrainer:
                 self.optimizer.zero_grad()
                 loss.backward()
                 self.optimizer.step()
-                if iteration > 0 and iteration%10 == 0:
-                    print(f"\tBatch {iteration:>5}: duration: {duration}, loss: {loss.item():.02f}")
+
+                # only print status all n batches
+                if iteration % n == 0:
+                    print(f"\tBatch {iteration:>6}: duration: {duration}, loss: {loss.item():.02f}")
+
                 iteration += 1
                 losses.append(loss.detach())
+
             except StopIteration as si:
-                print(f"\t Ended epoch: {si}")
+                # make iteration stop visible if not due to regular end
+                if si.args: print(f"\tEnded epoch: {si}")
                 break
 
         return losses, iteration
 
-    def train(self):
-        # later, this might be needed for resume functionality.
-        startepoch, iteration = 0, 0
+    def train(self, startepoch=0, iteration=0):
         losses = []
         duration = Timer(millis=False)
 
@@ -218,12 +220,17 @@ class SSDTrainer:
         for epoch in range(startepoch, self.parameters.epochs):
             duration.begin()
             elosses, iteration = self.train_epoch(iteration)
-            print(f"Epoch {epoch}: duration: {duration}, loss: {elosses[-1]}")
+            print(f"Epoch {epoch:>6}: duration: {duration}, loss: {elosses[-1]:.02f}")
             self.scheduler.step()
             losses.extend(elosses)
 
         self.save()
         return torch.tensor(losses).cpu()
+
+    def load(self, modelpath):
+        model = torch.load(modelpath)
+        self.network.load_state_dict(model['model'])
+        self.labels = model['labels']
 
 
     def save(self):
