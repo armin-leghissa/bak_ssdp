@@ -25,7 +25,7 @@ def loadData(testing=True, training=False):
     global dset
     global rel
     rel = True
-    transform = SSDInfDataPreprocess(getlabels=A.accessories)
+    transform = SSDInfDataPreprocess(getlabels=A.accessories, cutout=0.8)
 
     print("loading data...")
     duration = PTimer(precision=P.ms, gpu=False)

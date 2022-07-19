@@ -30,7 +30,10 @@ datapp = nn.Sequential(
 # special preprocessor for ssd data (supports tuple of tensors)
 data5pp = TT.Sequential(
     TT.SSDFloatImage(device=device('cuda')),
-    TT.SSDTrainEvalDataPreprocess(getlabels=TT.LabelEncodeSimple(attribute=A.accessories)),
+    TT.SSDTrainEvalDataPreprocess(
+        getlabels=TT.LabelEncodeSimple(attribute=A.accessories),
+        crop=TT.SSDBottomRandCrop(smean=0.6),
+    ),
     TT.SSDTrainPP(),
 )
 

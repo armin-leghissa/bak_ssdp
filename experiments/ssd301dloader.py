@@ -40,12 +40,16 @@ loss = SSDLoss()
 #detector = SSDDetector(optimized=True, modelfile=env.SSD301, network=N.SSD301())
 dtrain = PDESTREVid(
     env.DATA_PDESTRE,
-    transform=TT.SSDTrainEvalDataPreprocess(),
+    transform=TT.SSDTrainEvalDataPreprocess(
+        crop=TT.SSDBottomRandCrop()
+    ),
     training=True
 )
 dtest = PDESTREVid(
     env.DATA_PDESTRE,
-    transform=TT.SSDTrainEvalDataPreprocess(training=False),
+    transform=TT.SSDTrainEvalDataPreprocess(
+        crop=TT.SSDBottomCenterCrop()
+    ),
     testing=True
 )
 ldtrain = DataLoader(

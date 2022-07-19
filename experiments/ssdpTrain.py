@@ -26,7 +26,9 @@ dtrain = PDESTREImg(
 )
 dtest = PDESTREImg(
     env.DATA_PDESTRE,
-    transform=TT.SSDTrainEvalDataPreprocess(training=False),
+    transform=TT.SSDTrainEvalDataPreprocess(
+        crop=TT.SSDBottomCenterCrop(cutout=0.55)
+    ),
     split=trainsplit,
     testing=True
 )

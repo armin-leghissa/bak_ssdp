@@ -97,7 +97,7 @@ class SSDFloatImage(nn.Module):
 
 class SSDBottomCenterCrop(nn.Module):
     """
-    Cropss a quadratic cutout at the bottom center of the original image.
+    Crops a quadratic cutout at the bottom center of the original image.
     In most pedestrian images, at the top is just sky and therefore there's no pedestrian.
     """
     def __init__(self, cutout=0.8):
@@ -146,12 +146,15 @@ class SSDBottomRandCrop(nn.Module):
     The random cutout position is normally distributed around the center.
     In most pedestrian images, at the top is just sky and therefore there's no pedestrian.
     """
-    def __init__(self, minsize=300, lsigma=40, tsigma=20):
+    def __init__(self, minsize=300, smean=0.5, lsigma=40, tsigma=20):
         """
         Parameters
         ----------
         minsize : int, optional
             Minimum crop size. The default is 300.
+        smean : float, optional
+            Mean factor between minsize and maxsize, range: [0..1]. The default is 0.5.
+            A mean of 0 leads size=h, a mean of 1 leads to size=minsize. The bigger the mean, the bigger the zoom.
         lsigma : int, optional
             Standard deviation for left margin (px). The default is 40.
         tsigma : int, optional
@@ -159,6 +162,7 @@ class SSDBottomRandCrop(nn.Module):
         """
         super().__init__()
         self.minsize = minsize
+        self.smean = smean
         self.lsigma = lsigma
         self.tsigma = tsigma
 
@@ -168,7 +172,7 @@ class SSDBottomRandCrop(nn.Module):
 
         # calculate t(op), so crop size normally distributed between minsize and imageh
         tmax=h-self.minsize
-        tmean = tmax/2
+        tmean = tmax*self.smean
         t=torch.normal(mean=tmean, std=float(self.tsigma), size=(1,))
         t=int(t.clamp(0, tmax).round())
         s = h-t
@@ -277,9 +281,9 @@ class SSDInfDataPreprocess(nn.Module):
     Dataset preprocess for inference only.
     Performs the minimum required transforms crop and resize, no padding.
     """
-    def __init__(self, size=(300,300), getlabels=LabelEncodeSimple()):
+    def __init__(self, size=(300,300), getlabels=LabelEncodeSimple(), cutout=0.55):
         super().__init__()
-        self.crop = SSDBottomCenterCrop()
+        self.crop = SSDBottomCenterCrop(cutout=cutout)
         self.resize = T.Resize(size, antialias=True)
         self.getlabels = (getlabels if isinstance(getlabels, nn.Module) else LabelEncodeSimple(getlabels))
 
@@ -296,9 +300,9 @@ class SSDTrainEvalDataPreprocess(nn.Module):
     Performs augmentation transforms crop and resize randomly/fixed and target padding.
     It is intended for usage in dataset preprocess, before batch sampling.
     """
-    def __init__(self, size=(300,300), getlabels=LabelEncodeSimple(), training=True):
+    def __init__(self, size=(300,300), getlabels=LabelEncodeSimple(), crop=SSDBottomRandCrop(smean=0.9, lsigma=90, tsigma=10)):
         super().__init__()
-        self.crop = (SSDBottomRandCrop() if training else SSDBottomCenterCrop())
+        self.crop = crop
         self.resize = T.Resize(size, antialias=True)
         self.getlabels = (getlabels if isinstance(getlabels, nn.Module) else LabelEncodeSimple(getlabels))
         self.padding = TargetPadding()
