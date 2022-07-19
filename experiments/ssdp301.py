@@ -9,7 +9,7 @@ This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 import env
 
 from detectors.ssd import SSDDetector
-from data.pdestre import P5DESTRE, L
+from data.pdestre import PDESTREImg, L
 from modules import transforms as TT
 from modules import networks as N
 from util.visual import plotBBoxes
@@ -28,7 +28,7 @@ datapp = TT.Sequential(
 # ssdp detector for 'body' attribute, nlabels=4, including background label.
 #detector = SSDDetector(optimized=False, modelfile=env.SSDP301, network=N.SSD301(nlabels=4), postprocess=[] )
 detector = SSDDetector(optimized=False, modelfile=env.SSDP301u1, network=N.SSD301(nlabels=4))
-data = P5DESTRE(env.DATA_PDESTRE, transform=datapp)
+data = PDESTREImg(env.DATA_PDESTRE, transform=datapp)
 
 duration = PTimer()
 

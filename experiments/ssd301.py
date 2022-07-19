@@ -10,7 +10,7 @@ import env
 
 from detectors.ssd import SSDDetector
 from data.simple import FolderSet2
-from data.pdestre import P5DESTRE, L, A
+from data.pdestre import PDESTREVid, L, A
 from modules import transforms as TT
 from modules import networks as N
 from util.visual import plotBBoxes
@@ -37,7 +37,7 @@ data5pp = TT.Sequential(
 detector = SSDDetector(optimized=True, modelfile=env.SSD301, network=N.SSD301())
 #detector = SSDDetector(optimized=True) # original, unified ssd300 for comparison
 data = FolderSet2(env.DATA_1TEST, transform=datapp)
-data5 = P5DESTRE(env.DATA_PDESTRE, transform=data5pp)
+data5 = PDESTREVid(env.DATA_PDESTRE, transform=data5pp)
 
 duration = PTimer()
 

@@ -10,7 +10,7 @@ This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 import env
 
 from detectors.ssd import SSDTrainer, SSDParameter
-from data.pdestre import P5DESTRE
+from data.pdestre import PDESTREImg
 from modules import transforms as TT
 from modules import networks as N
 from util.visual import plotValues
@@ -18,13 +18,13 @@ from util.visual import plotValues
 
 trainsplit = 0.7
 
-dtrain = P5DESTRE(
+dtrain = PDESTREImg(
     env.DATA_PDESTRE,
     transform=TT.SSDTrainEvalDataPreprocess(),
     split=1-trainsplit,
     training=True
 )
-dtest = P5DESTRE(
+dtest = PDESTREImg(
     env.DATA_PDESTRE,
     transform=TT.SSDTrainEvalDataPreprocess(training=False),
     split=trainsplit,

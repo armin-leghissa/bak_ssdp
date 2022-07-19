@@ -157,65 +157,24 @@ class L:
 class PDESTREI(Dataset):
     """
     Interface for PDESTRE datasets.
+    It is based on an hdf5 database and implements the main logic.
+    The P-DESTRE dataset is the result of a joint effort from researchers at the University of Beira Interior (Portugal)
+    and at the JSS Science and Technology University (India).
     """
 
-    def __init__(self, rootdir, transform, data='videos', annot='annotation'):
+    def __init__(self, rootdir, data='videos', transform=None, testing=False, training=False, split=0.3):
         self.rootdir = root = Path(rootdir)
         self.video = root/data
-        self.annot = root/annot
+        self.annot = root/'annotation.hdf5'
         self.transform = (jit.script(transform) if transform else None)
-        self.readers = dict()
-        self.tracks = None
-
-    def __getitem__(self, index):
-        f, b, c = self._fetchitem(index)
-        if self.transform: return self.transform((f, b, c))
-        else: return f, b, c
-
-    def _getVReader(self, ti):
-        reader = self.readers.get(ti, None)
-        if not reader:
-            path = (self.video/self.tracks[ti]).with_suffix('.MP4')
-            # NOTE GPU video reader is currently broken!
-            reader = io.VideoReader(str(path),"video", num_threads=8, device='cpu')
-            self.readers[ti] = reader
-
-        meta = reader.get_metadata()['video']
-        (dur,), (fps,) = meta.values()
-        return reader, dur, fps
-
-    def _getVFrame(self, fv, ti):
-        vreader, dur, fps = self._getVReader(ti)
-        # timestamp of the frame before the desired one is needed!
-        pts = (fv-1)/fps
-        return next(vreader.seek(pts))['data']
-
-    def _fetchitem(self, index):
-        """
-        Fetches the dataset item which consists of image and optionally bboxes and classes.
-        Virtual method to implement in subclass is utilized by __getitem__().
-        """
-        pass
-
-    def nTracks(self):
-        return len(self.tracks)
-
-
-class P5DESTRE(PDESTREI):
-    """
-    The P-DESTRE data sets are fully annotated at the frame level.
-    This is the version for the HDF5 annotation format.
-    """
-
-    def __init__(self, rootdir, testing=False, training=False, split=0.3, transform=None):
-        super().__init__(rootdir, transform, data='videos768', annot='annotation.hdf5')
         self.h5db = h5db = h5py.File(self.annot, "r")
         self.testing=testing
         self.training=training
+        self.split = split
 
         # calculate split and data subset:
         tracks = tuple(h5db['videos'].keys())
-        accframes = h5db['accframes'] #np.array(h5db['accframes'])
+        accframes = h5db['accframes']
         split = round(len(accframes)*split)
         if testing:
             self.accframes = accframes[:split]
@@ -230,15 +189,92 @@ class P5DESTRE(PDESTREI):
     def __len__(self):
         return self.accframes[-1]
 
-    def _fetchitem(self, index):
-        ti = bright(self.accframes, index)
-        tn = self.tracks[ti]
-        acc = self.accframes[max(ti-1, 0)]
-        fi = (index if (index < acc) else (index - acc))
+    def __getitem__(self, index):
+        f, b, c = self._fetchItem(index)
+        if self.transform: return self.transform((f, b, c))
+        else: return f, b, c
+
+    def _fetchItem(self, index):
+        ti, tn, fi = self._frameInfo(index)
         vdata = self.h5db['videos'][tn]
         fv, end = vdata['frames'][fi]
         start = (0 if (fi < 1) else vdata['frames'][fi-1][1])
         classes = vdata['classes'][start:end]
         boxes   = vdata['boxes'][start:end]
-        frame = self._getVFrame(fv, ti)
+        frame = self._getFrame(ti, tn, fv)
         return frame, from_numpy(boxes), from_numpy(classes)
+
+    def _frameInfo(self, index):
+        """
+        Calculate track index, track name and frame index for given global index.
+        """
+        ti = bright(self.accframes, index)
+        tn = self.tracks[ti]
+        acc = self.accframes[max(ti-1, 0)]
+        fi = (index if (index < acc) else (index - acc))
+        return ti, tn, fi
+
+    def _getFrame(self, ti, tn, fv):
+        """
+        Load frame by track index / track name and frame value.
+        This method has to be implemented by subclasses.
+        """
+        pass
+
+    def nTracks(self):
+        return len(self.tracks)
+
+
+class PDESTREVid(PDESTREI):
+    """
+    PDESTRE dataset for videos.
+    """
+
+    def __init__(self, rootdir, testing=False, training=False, split=0.3, transform=None):
+        super().__init__(
+            rootdir,
+            data='videos768',
+            transform=transform,
+            testing=testing,
+            training=training,
+            split=split
+        )
+        self.readers = dict()
+
+    def _getVReader(self, ti, tn):
+        reader = self.readers.get(ti, None)
+        if not reader:
+            path = (self.video/tn).with_suffix('.MP4')
+            # NOTE GPU video reader is currently broken!
+            reader = io.VideoReader(str(path),"video", num_threads=8, device='cpu')
+            self.readers[ti] = reader
+
+        meta = reader.get_metadata()['video']
+        (dur,), (fps,) = meta.values()
+        return reader, dur, fps
+
+    def _getFrame(self, ti, tn, fv):
+        vreader, dur, fps = self._getVReader(ti, tn)
+        # timestamp of the frame before the desired one is needed!
+        pts = (fv-1)/fps
+        return next(vreader.seek(pts))['data']
+
+
+class PDESTREImg(PDESTREI):
+    """
+    PDESTRE dataset for images.
+    """
+
+    def __init__(self, rootdir, testing=False, training=False, split=0.3, transform=None):
+        super().__init__(
+            rootdir,
+            data='images1024',
+            transform=transform,
+            testing=testing,
+            training=training,
+            split=split
+        )
+
+    def _getFrame(self, ti, tn, fv):
+        path = str(self.video/tn/f"{fv:04d}.jpg")
+        return io.read_image(path)
