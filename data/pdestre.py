@@ -9,14 +9,12 @@ This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 """
 
 
-import csv
 import h5py
 
 from pathlib import Path
 from bisect import bisect_right as bright
-from sortedcontainers import SortedDict, SortedList
 
-from torch import load, save, tensor, from_numpy, cat, jit, float32, uint8
+from torch import from_numpy, jit
 from torch.utils.data import Dataset
 from torchvision import io, set_video_backend
 
@@ -201,60 +199,6 @@ class PDESTREI(Dataset):
 
     def nTracks(self):
         return len(self.tracks)
-
-
-class PDESTRE(PDESTREI):
-    """
-    The P-DESTRE data sets are fully annotated at the frame level,
-    by providing one text file for each video file (with the same name plus the ".txt" extension).
-    """
-
-    def __init__(self, rootdir, transform=None):
-        super().__init__(rootdir, transform)
-        self.model= self.annot.with_suffix('.pkl')
-        self.tracks=SortedList((f.name for f in self.annot.iterdir()))
-        self.frames = SortedDict()
-        self._deserialize_data()
-        self._serialize_data()
-
-    def _deserialize_data(self):
-        if self.model.exists():
-            self.frames = load(self.model)
-        else:
-            for ti, tn in enumerate(self.tracks):
-                self._load_track(ti, tn)
-
-    def _serialize_data(self):
-        if not self.model.exists():
-            save(self.frames, self.model)
-
-    def _load_track(self, ti, tn):
-        with (self.annot/tn).open(mode='r') as file:
-            data = csv.reader(file)
-            for row in data:
-                objects = self.frames.setdefault((ti, int(row[F.frame])), [])
-                # ltwh format
-                bvalues = tuple(float(row[c]) for c in F.coords())
-                cvalues = tuple(int(row[a]) for a in F.attributes())
-                bbox = tensor(bvalues, dtype=float32)
-                clsf = tensor(cvalues, dtype=uint8)
-                # ltrb = p1p2 format
-                bbox[2:]+=bbox[:2]
-
-                if not objects:
-                    objects+=[bbox.unsqueeze(0), clsf.unsqueeze(0)]
-                else:
-                    bb, cc = objects
-                    objects[0] = cat((bb, bbox.unsqueeze(0)))
-                    objects[1] = cat((cc, clsf.unsqueeze(0)))
-
-    def __len__(self):
-        return len(self.frames)
-
-    def _fetchitem(self, index):
-        (ti, fi), (b, c) = self.frames.items()[index]
-        f = self._getVFrame(fi, ti)
-        return f, b, c
 
 
 class P5DESTRE(PDESTREI):
