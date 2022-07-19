@@ -193,9 +193,12 @@ class SSDTrainer:
                 fbc = next(data)
                 loss = self.trainpipeline(fbc)
                 self.optimizer.zero_grad()
-                print(f"\tBatch {iteration:>5}: duration: {duration}, loss: {loss.item():.02f}")
+                loss.backward()
+                self.optimizer.step()
+                if iteration > 0 and iteration%10 == 0:
+                    print(f"\tBatch {iteration:>5}: duration: {duration}, loss: {loss.item():.02f}")
                 iteration += 1
-                losses.append(loss)
+                losses.append(loss.detach())
             except StopIteration as si:
                 print(f"\t Ended epoch: {si}")
                 break
