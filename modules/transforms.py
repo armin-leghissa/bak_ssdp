@@ -281,7 +281,7 @@ class SSDInfDataPreprocess(nn.Module):
         super().__init__()
         self.crop = SSDBottomCenterCrop()
         self.resize = T.Resize(size, antialias=True)
-        self.getlabels = getlabels
+        self.getlabels = (getlabels if isinstance(getlabels, nn.Module) else LabelEncodeSimple(getlabels))
 
     def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
         frame, boxes, classes = self.crop(x)
@@ -300,7 +300,7 @@ class SSDTrainEvalDataPreprocess(nn.Module):
         super().__init__()
         self.crop = (SSDBottomRandCrop() if training else SSDBottomCenterCrop())
         self.resize = T.Resize(size, antialias=True)
-        self.getlabels = getlabels
+        self.getlabels = (getlabels if isinstance(getlabels, nn.Module) else LabelEncodeSimple(getlabels))
         self.padding = TargetPadding()
 
     def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
