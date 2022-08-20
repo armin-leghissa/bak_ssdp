@@ -60,11 +60,22 @@ def parseTrack(track, data, tname):
     # grab corresponding video meta data
     meta = ffmpeg.probe((videos/tname).with_suffix('.MP4'), select_streams="v")['streams'][0]
     size = np.array([meta['width'], meta['height']], dtype=np.float32)
-    del meta
+    vframes = int(meta['nb_frames'])
+    duration = float(meta['duration'])
+    a, b = meta['r_frame_rate'].split('/')
+    fps = float(a)/float(b)
+
+    del meta, a, b
 
     # each row is a frame annotation
     for row in data:
-        frame = int(row[F.frame])
+        frame = int(row[F.frame])-1 # one-based
+
+        # discard invalid frame indices
+        if frame >= vframes:
+            print(f"WARNING! Track '{tname}': indices exceed vframes={vframes}")
+            break
+
         # attribute classes (rotate right, therefore the 'unknown' label gets index=0)
         cvector = np.fromiter((int(row[a]) for a in F.attributes()), dtype=np.uint8)
         cvector = (cvector+1)%csizes
@@ -83,8 +94,13 @@ def parseTrack(track, data, tname):
     nframes = len(frames)
     accframes = list(zip(frames.keys(), accumulate(frames.values())))
 
-    # write collected data to track group
+    # write meta info to attributes
     track.attrs.create('nframes', nframes, dtype=np.uint16)
+    track.attrs.create('vframes', vframes, dtype=np.uint16)
+    track.attrs.create('size', size)
+    track.attrs.create('duration', duration, dtype=np.float32)
+    track.attrs.create('fps', fps, dtype=np.float32)
+    # write collected data to track group
     track.create_dataset('boxes', dtype=np.float32, data=bboxes, compression="gzip", compression_opts=9)
     track.create_dataset('classes', dtype=np.uint8, data=classes, compression="gzip", compression_opts=9)
     track.create_dataset('frames', dtype=np.uint32, data=accframes, compression="gzip", compression_opts=9)

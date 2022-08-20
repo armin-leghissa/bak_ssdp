@@ -255,8 +255,8 @@ class PDESTREVid(PDESTREI):
 
     def _getFrame(self, ti, tn, fv):
         vreader, dur, fps = self._getVReader(ti, tn)
-        # timestamp of the frame before the desired one is needed!
-        pts = (fv-1)/fps
+        # calculate timestamp for frame
+        pts = fv/fps
         return next(vreader.seek(pts))['data']
 
 
