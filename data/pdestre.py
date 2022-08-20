@@ -268,7 +268,7 @@ class PDESTREImg(PDESTREI):
     def __init__(self, rootdir, testing=False, training=False, split=0.3, transform=None):
         super().__init__(
             rootdir,
-            data='images1024',
+            data='images/1280',
             transform=transform,
             testing=testing,
             training=training,

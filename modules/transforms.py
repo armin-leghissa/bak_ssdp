@@ -281,7 +281,7 @@ class SSDInfDataPreprocess(nn.Module):
     Dataset preprocess for inference only.
     Performs the minimum required transforms crop and resize, no padding.
     """
-    def __init__(self, size=(300,300), getlabels=LabelEncodeSimple(), cutout=0.55):
+    def __init__(self, size=(300,300), getlabels=LabelEncodeSimple(), cutout=0.45):
         super().__init__()
         self.crop = SSDBottomCenterCrop(cutout=cutout)
         self.resize = T.Resize(size, antialias=True)
@@ -300,7 +300,7 @@ class SSDTrainEvalDataPreprocess(nn.Module):
     Performs augmentation transforms crop and resize randomly/fixed and target padding.
     It is intended for usage in dataset preprocess, before batch sampling.
     """
-    def __init__(self, size=(300,300), getlabels=LabelEncodeSimple(), crop=SSDBottomRandCrop(smean=0.9, lsigma=90, tsigma=10)):
+    def __init__(self, size=(300,300), getlabels=LabelEncodeSimple(), crop=SSDBottomRandCrop(smean=0.8, lsigma=150, tsigma=20)):
         super().__init__()
         self.crop = crop
         self.resize = T.Resize(size, antialias=True)
@@ -342,7 +342,7 @@ class SSDTrainPP(nn.Module):
         self.mirror = SSDRandomMirror(p=0.5)
         # parameters taken from NVIDIA's SSDv1.1 project
         self.jitter = T.ColorJitter(brightness=0.125, contrast=0.5, saturation=0.5, hue=0.05)
-        self.noise = RandomGaussianNoise(factor=0.25, p=0.5)
+        self.noise = RandomGaussianNoise(factor=0.2, p=0.5)
         self.normalize=T.Normalize(mean=C.NORM_MEAN, std=C.NORM_STD)
 
     def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
