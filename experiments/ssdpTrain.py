@@ -9,12 +9,12 @@ This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 
 import env
 
-from detectors.ssd import SSDTrainer, SSDParameter
+from detectors.ssd import SSDTrainer, Parameters
 from data.pdestre import PDESTREImg
 from modules import transforms as TT
-from modules import networks as N
 from util.visual import plotValues
 
+import numpy as np
 
 trainsplit = 0.7
 
@@ -34,47 +34,72 @@ dtest = PDESTREImg(
 )
 
 # default parameters, taken from NVIDIA's base project, aligned empirically.
-params0 = SSDParameter(
-    epochs = 65,
-    batchsize = 32,
-    milestones = (43, 54),
-    learningrate = 2.6e-3,
+# epochs = 65,
+# batchsize = 32,
+# milestones = (43, 54),
+# learningrate = 2.6e-3,
+# momentum = 0.9,
+# weightdecay = 5e-4,
+
+# parameters for testing heads-only training
+params1 = Parameters(
+    # hyper parameters
+    epochs = 2,
+    batchsize = 8,
+    learningrate = 5e-4,
     momentum = 0.9,
     weightdecay = 5e-4,
+
+    # training parameters
+    snapshotname = '0heads',
+    attribute = 'gender',
+    headsonly = True,
+    decayonlyweights=True,
 )
 
 # parameters for testing
-params1 = SSDParameter(
-    epochs = 4,
+params2 = Parameters(
+    # hyper parameters
+    epochs = 2,
     batchsize = 8,
-    milestones = (43, 54),
-    learningrate = 1e-3,
+    learningrate = 5e-4,
     momentum = 0.9,
-    weightdecay = 5e-4,
+    weightdecay = 5e-3,
+
+    # training parameters
+    snapshotname = '1feat_2c',
+    attribute = 'gender',
+    headsonly = False,
+    decayonlyweights=False,
 )
 
 trainer = SSDTrainer(
-    N.SSD301(nlabels=4),
-    env.SSDP301,
-    "unbalanced1",
-    parameters=params1,
-    trainset=dtrain,
-    testset=dtest,
-    optimize=True
+    basepath = env.SSDP301Gender,
+    trainset = dtrain,
+    testset = dtest,
+    optimize = True,
 )
 
+def ff(num):
+    return np.format_float_scientific(num, exp_digits=1)
+
 def trainTest():
-    losses = trainer.train()
+    losses = trainer.train(params2).numpy()
     n, = losses.shape
 
+    xs = np.array(tuple(range(1,n+1)))
+    poly = np.polyfit(xs, losses, 16)
+    approx = np.poly1d(poly)(xs)
+
     nb = len(trainer.trainloader)
-    bs = trainer.parameters.batchsize
+    p = trainer.parameters
     plotValues(
-        tuple(range(1,n+1)),
-        (losses,f'{nb}@{bs}'),
+        xs,
+        (losses,f'loss {nb}@{p.batchsize}'),
+        (approx, 'approx'),
         xlab='batches',
         ylab='loss',
-        title=f'Training Loss ({trainer.parameters.epochs} epochs)'
+        title=f'gender {p.snapshotname} (ep={p.epochs}, lr={ff(p.learningrate)}, dur={trainer.duration})'
     )
 
 

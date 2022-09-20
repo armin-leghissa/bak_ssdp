@@ -11,6 +11,14 @@ import torch
 from torch import nn
 from torchvision.models.resnet import resnet18, resnet34, resnet50, resnet101, resnet152, \
                                       ResNet18_Weights, ResNet34_Weights, ResNet50_Weights, ResNet101_Weights, ResNet152_Weights
+from enum import IntEnum, auto, unique
+
+
+@unique
+class Learning(IntEnum):
+    NoLearning = auto()
+    HeadsOnly = auto()
+    HeadsAndFeatures = auto()
 
 
 class ResNet(nn.Module):
@@ -147,6 +155,7 @@ class SSD301(nn.Module):
     """
     Original SSD300v1.1 network by NVIDIA, but further optimized version.
     It has a simplified loop in forward() in order to foster execution speed.
+    It additionally supports internal init functions for several learning modes.
     NOTE: simplification afforded change of parameters, so the model file is not compatible to the original one.
     """
     def __init__(self, nlabels=81, npriors=(4, 6, 6, 6, 4, 4), backbone=ResNet('resnet50')):
@@ -161,8 +170,15 @@ class SSD301(nn.Module):
         self._build_regression_layers()
         self._init_weights()
 
-    def _build_additional_layers(self):
-        input_size = self.feature_blocks[0].out_channels
+    def _build_additional_layers(self, learning=Learning.NoLearning):
+        backbone = self.feature_blocks[0]
+        input_size = backbone.out_channels
+
+        if learning == Learning.HeadsAndFeatures:
+            self.feature_blocks = nn.ModuleList((backbone,))
+        elif learning == Learning.HeadsOnly:
+            return
+
         for i, (input_size, output_size, channels) in enumerate(zip(input_size[:-1], input_size[1:], [256, 256, 128, 128, 128])):
             if i < 3:
                 layer = nn.Sequential(
@@ -185,20 +201,22 @@ class SSD301(nn.Module):
 
             self.feature_blocks.append(layer)
 
-    def _build_regression_layers(self, transferlearning=False):
-        if transferlearning:
+    def _build_regression_layers(self, learning=Learning.NoLearning):
+        if learning != Learning.NoLearning:
             self.loc = nn.ModuleList()
             self.conf = nn.ModuleList()
         for np, oc in zip(self.npriors, self.feature_blocks[0].out_channels):
             self.loc.append(nn.Conv2d(oc, np * 4, kernel_size=3, padding=1))
             self.conf.append(nn.Conv2d(oc, np * self.nlabels, kernel_size=3, padding=1))
 
-    def _init_weights(self, transferlearning=False):
-        if transferlearning:
+    def _init_weights(self, learning=Learning.NoLearning):
+        if learning == Learning.HeadsOnly:
             layers = [*self.loc, *self.conf]
-        else:
+        elif learning == Learning.HeadsAndFeatures:
             # block 0 is the backbone and therefore excluded
             layers = [*self.feature_blocks[1:], *self.loc, *self.conf]
+        else:
+            layers = []
         for layer in layers:
             for param in layer.parameters():
                 if param.dim() > 1: nn.init.xavier_uniform_(param)
