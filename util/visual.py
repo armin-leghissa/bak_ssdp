@@ -10,6 +10,7 @@ This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 import constants as C
 
 import torch
+import numpy as np
 from torchvision import transforms as T
 from matplotlib import pyplot as plot
 from matplotlib import patches
@@ -131,8 +132,12 @@ def plotValues(xs, *ys, xlab=None, ylab=None, title=None):
         Main title. The default is None.
     """
     fig, ax = plot.subplots()
-    for y in ys:
-        plot.plot(xs, y[0], label=y[1])
+    xelems = len(xs)
+    for y, l in ys:
+        yelems = len(y)
+        if xelems != yelems: xs4y = np.array(tuple(range(yelems))) * xs[1] * round(xelems/yelems)
+        else: xs4y = xs
+        plot.plot(xs4y, y, label=l)
     if xlab: ax.set_xlabel(xlab)
     if ylab: ax.set_ylabel(ylab)
     if title: ax.set_title(title)
