@@ -16,20 +16,23 @@ from util.visual import plotValues
 
 import numpy as np
 
-trainsplit = 0.7
 
 dtrain = PDESTREImg(
     env.DATA_PDESTRE,
-    transform=TT.SSDTrainEvalDataPreprocess(),
-    split=1-trainsplit,
+    transform=TT.SSDTrainEvalDataPreprocess(
+        crop=TT.SSDBottomRandCrop(smean=0.92, lsigma=150, tsigma=20)
+    ),
+    #split=0.2,
+    split=0.6,
     training=True
 )
 dtest = PDESTREImg(
     env.DATA_PDESTRE,
     transform=TT.SSDTrainEvalDataPreprocess(
-        crop=TT.SSDBottomCenterCrop(cutout=0.55)
+        crop=TT.SSDBottomCenterCrop(cutout=0.42)
     ),
-    split=trainsplit,
+    #split=0.2,
+    split=0.1,
     testing=True
 )
 
@@ -57,17 +60,18 @@ params1 = Parameters(
     decayonlyweights=True,
 )
 
-# parameters for testing
+# parameters for testing complete training
 params2 = Parameters(
     # hyper parameters
     epochs = 2,
     batchsize = 8,
-    learningrate = 5e-4,
+    #learningrate = 7e-4,
+    learningrate = 1e-3,
     momentum = 0.9,
-    weightdecay = 5e-3,
+    weightdecay = 5e-4,
 
     # training parameters
-    snapshotname = '1feat_2c',
+    snapshotname = '1feat_2a',
     attribute = 'gender',
     headsonly = False,
     decayonlyweights=False,
@@ -84,26 +88,34 @@ def ff(num):
     return np.format_float_scientific(num, exp_digits=1)
 
 def trainTest():
-    losses = trainer.train(params2).numpy()
-    n, = losses.shape
+    tlosses, elosses = trainer.train(params2)
+    tlosses = tlosses.numpy()
+    elosses = elosses.numpy()
 
-    xs = np.array(tuple(range(1,n+1)))
-    poly = np.polyfit(xs, losses, 16)
+    n, = tlosses.shape
+    xs = xs=np.array(tuple(range(n)))*50
+    poly = np.polyfit(xs, tlosses, 10)
     approx = np.poly1d(poly)(xs)
 
     nb = len(trainer.trainloader)
     p = trainer.parameters
     plotValues(
         xs,
-        (losses,f'loss {nb}@{p.batchsize}'),
+        (tlosses,f'train {nb}@{p.batchsize}'),
         (approx, 'approx'),
+        (elosses, 'eval'),
         xlab='batches',
         ylab='loss',
-        title=f'gender {p.snapshotname} (ep={p.epochs}, lr={ff(p.learningrate)}, dur={trainer.duration})'
+        title=f'gender_{p.snapshotname} (ep={p.epochs}, lr={ff(p.learningrate)}, dur={trainer.duration})'
     )
+
+def checkDatasets():
+    print(f"Trainset : {len(dtrain)}")
+    print(f"Testset  : {len(dtest)}")
 
 
 def main():
+    checkDatasets()
     trainTest()
 
 if __name__=="__main__":

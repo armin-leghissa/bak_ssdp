@@ -10,8 +10,8 @@ This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 import env
 import constants as C
 
-from detectors import defaultboxes
-from detectors import config
+from detectors import defaultboxes, config
+from detectors.factory import SSDFactory
 
 from modules import networks as N
 from modules import decoding as D
@@ -22,13 +22,13 @@ from modules import containers as CC
 from util.timing import Timer
 
 from collections import namedtuple as NTuple
-import os
+#import os
 
 import torch
 from torch import nn, jit
 from torch.utils.data import DataLoader
-from torch.optim.lr_scheduler import MultiStepLR
 from torch.optim.adam import Adam
+#from torch.optim.sgd import SGD
 from torchvision import transforms as T
 
 
@@ -96,39 +96,46 @@ class SSDDetector():
             return self.process(x)
 
 
-SSDParameter = NTuple(
-    typename='SSDParameter',
+Parameters = NTuple(
+    typename='Parameters',
     field_names=[
+        # hyperparameters
         'epochs',
         'batchsize',
-        'milestones',
         'learningrate',
         'momentum',
         'weightdecay',
+
+        # training parameters
+        'snapshotname',
+        'attribute',
+        'headsonly',
+        'decayonlyweights'
     ]
 )
 
 
 class SSDTrainer:
-    def __init__(self, network, basemodel, snapshotname, parameters:SSDParameter, trainset, testset, optimize=True):
-        self.network = network
-        self.basemodel = basemodel
-        self.snapshotname = snapshotname
-        self.parameters = parameters
+    def __init__(self, basepath, trainset, testset, optimize=True):
+        self.factory  = SSDFactory()
+        self.network  = None
+        self.labels   = None
+        self.parameters:Parameters = None
+        self.duration = "00:00"
 
-        self._init_network(basemodel)
-        self._init_pipelines(optimize)
-        self._init_optimizer()
-        self._init_loaders(trainset, testset)
+        self.basepath = basepath
+        self.trainset = trainset
+        self.testset  = testset
+        self.optimize = optimize
 
-    def _init_network(self, modelpath):
-        self.load(modelpath)
+    def _init_network(self):
+        p = self.parameters
+        if p.headsonly:
+            self.network, self.labels = self.factory.create4TrainHeadsOnly(p.attribute)
+        else:
+            self.network, self.labels = self.factory.create4TrainHeadsAndFeatures(p.attribute)
 
-        # freeze all but regression layers, which we want to train.
-        for param in self.network.feature_blocks.parameters():
-            param.requires_grad = False
-
-    def _init_pipelines(self, optimize):
+    def _init_pipelines(self):
         # create pipelines
         priors = defaultboxes.ltrb(**config.SSD300_PDESTRE)
         trainpipeline = CC.SSDPipeline(
@@ -137,55 +144,80 @@ class SSDTrainer:
             self.network,
             L.SSDLoss()
         )
-        # evalpipeline = CC.SSDPipeline(
-        #     TT.SSDEvalPP(),
-        #     E.SSDEncoding0(priors),
-        #     self.network,
-        #     L.SSDLoss()
-        # )
+        evalpipeline = CC.SSDPipeline(
+            TT.SSDEvalPP(),
+            E.SSDEncoding0(priors),
+            self.network,
+            L.SSDLoss()
+        )
 
         # optimizing where applicable
         trainpipeline.cuda().train()
-        #evalpipeline.cuda().eval()
+        evalpipeline.cuda().eval()
 
-        if optimize:
+        if self.optimize:
             self.trainpipeline = jit.script(trainpipeline)
-            #evalpipeline = jit.script(evalpipeline)
-            #self.evalpipeline = jit.optimize_for_inference(evalpipeline)
+            evalpipeline = jit.script(evalpipeline)
+            self.evalpipeline = jit.optimize_for_inference(evalpipeline)
         else:
             self.trainpipeline = trainpipeline
-            #self.evalpipeline = evalpipeline
+            self.evalpipeline = evalpipeline
 
-    def _init_optimizer(self):
-        # ten cent trick: taken from original project
-        decay, no_decay = [], []
-        for name, param in self.network.named_parameters():
-            if not param.requires_grad:
-                continue  # frozen weights
-            if len(param.shape) == 1 or name.endswith(".bias"):
-                no_decay.append(param)
-            else:
-                decay.append(param)
-        mparams = [{'params': no_decay, 'weight_decay': 0.0}, {'params': decay}]
+    def _init_optimizer(self, decayonlyweights:bool):
+        if decayonlyweights:
+            # ten cent trick: taken from original project
+            decay, no_decay = [], []
+            for name, param in self.network.named_parameters():
+                if not param.requires_grad:
+                    continue  # frozen weights
+                if len(param.shape) == 1 or name.endswith(".bias"):
+                    no_decay.append(param)
+                else:
+                    decay.append(param)
+            mparams = [{'params': no_decay, 'weight_decay': 0.0}, {'params': decay}]
+        else:
+            mparams = self.network.parameters()
 
         p = self.parameters
         # lr calculation also taken from original project:
-        lr = p.learningrate * (p.batchsize / 32)
-        self.optimizer = Adam(mparams, lr=lr,  weight_decay=p.weightdecay)
-        self.scheduler = MultiStepLR(self.optimizer, milestones=p.milestones, gamma=0.1)
+        #lr = p.learningrate * (p.batchsize / 32)
+        self.optimizer = Adam(mparams, lr=p.learningrate,  weight_decay=p.weightdecay)
+        #self.optimizer = SGD(mparams, lr=lr,  weight_decay=p.weightdecay, momentum=p.momentum)
 
-    def _init_loaders(self, trainset, testset):
-        w = os.cpu_count()
+    def _init_loaders(self):
+        w = 2 #os.cpu_count()
         bstrain = self.parameters.batchsize
-        #bstest  = 2*bstrain
-        self.trainloader = DataLoader(trainset, batch_size=bstrain, pin_memory=True, num_workers=2, shuffle=True)
-        #self.testloader  = DataLoader(testset, batch_size=bstest, pin_memory=True, num_workers=w, shuffle=False)
+        bstest  = 2*bstrain
+        self.trainloader = DataLoader(self.trainset, batch_size=bstrain, pin_memory=True, num_workers=w, shuffle=True)
+        self.testloader  = DataLoader(self.testset, batch_size=bstest, pin_memory=True, num_workers=w, shuffle=False)
 
-    def train_epoch(self, iteration):
+    def _test(self):
+        data = iter(self.testloader)
+        loss = 0
+        i = 0
         duration = Timer(millis=False)
-        losses = []
+
+        while True:
+            try:
+                i += 1
+                fbc = next(data)
+                loss += self.evalpipeline(fbc)
+            except StopIteration as si:
+                # make iteration stop visible if not due to regular end
+                if si.args: print(f"\tEnded test run: {si}")
+                break
+
+        return (loss/i).cpu(), duration
+
+    def _train_epoch(self, iteration):
+        duration = Timer(millis=False)
+        tlosses = []
+        elosses = []
         data = iter(self.trainloader)
-        n = 10*(32/self.parameters.batchsize)
+
+        # iterations for train and evaluation loss
+        nt = 50 #10*(32/self.parameters.batchsize)
+        ne = 500
 
         while True:
             try:
@@ -195,49 +227,61 @@ class SSDTrainer:
                 loss.backward()
                 self.optimizer.step()
 
-                # only print status all n batches
-                if iteration % n == 0:
-                    print(f"\tBatch {iteration:>6}: duration: {duration}, loss: {loss.item():.02f}")
+                # only print status all nt batches
+                if iteration % nt == 0:
+                    tl = loss.detach().cpu()
+                    print(f"\tBatch {iteration:>6}:\tduration: {duration}, tloss: {tl.item():.02f}")
+                    tlosses.append(tl)
+
+                # only test all ne batches to shorten training time
+                if iteration % ne == 0:
+                    el, ed = self._test()
+                    print(f"\t\t\t\t\tduration: {ed}, eloss: {el.item():.02f}")
+                    elosses.append(el)
 
                 iteration += 1
-                losses.append(loss.detach())
 
             except StopIteration as si:
                 # make iteration stop visible if not due to regular end
                 if si.args: print(f"\tEnded epoch: {si}")
                 break
 
-        return losses, iteration
+        return tlosses, elosses, iteration
 
-    def train(self, startepoch=0, iteration=0):
-        losses = []
+    def train(self, parameters:Parameters):
+        self.parameters = p = parameters
+        self._init_loaders()
+        self._init_network()
+        self._init_pipelines()
+        self._init_optimizer(decayonlyweights=p.decayonlyweights)
+
+        iteration = 0
+        tlosses = []
+        elosses = []
         duration = Timer(millis=False)
+        duration_complete = Timer(millis=False)
 
         batches = len(self.trainloader)
         images = len(self.trainloader.dataset)
-        print(f"Start Training: {batches}@{self.parameters.batchsize} batches ({images} images), {self.parameters.epochs} epochs:")
+        print(f"Start Training: {batches}@{p.batchsize} batches ({images} images), {p.epochs} epochs:")
+        duration_complete.begin()
 
-        for epoch in range(startepoch, self.parameters.epochs):
+        for epoch in range(0, p.epochs):
             duration.begin()
-            elosses, iteration = self.train_epoch(iteration)
-            print(f"Epoch {epoch:>6}: duration: {duration}, loss: {elosses[-1]:.02f}")
-            self.scheduler.step()
-            losses.extend(elosses)
+            tl, el, iteration = self._train_epoch(iteration)
+            print(f"Epoch {epoch:>6}: duration: {duration}, loss: {tl[-1]:.02f}")
+            tlosses.extend(tl)
+            elosses.extend(el)
 
+        self.duration = str(duration_complete)
         self.save()
-        return torch.tensor(losses).cpu()
-
-    def load(self, modelpath):
-        model = torch.load(modelpath)
-        self.network.load_state_dict(model['model'])
-        self.labels = model['labels']
-
+        return torch.tensor(tlosses), torch.tensor(elosses)
 
     def save(self):
         model = {
             'model': self.network.state_dict(),
             'labels': self.labels
         }
-        name = f"{self.basemodel.stem}_{self.snapshotname}"
-        modelpath = self.basemodel.with_stem(name)
+        name = f"{self.basepath.stem}_{self.parameters.snapshotname}"
+        modelpath = self.basepath.with_stem(name)
         torch.save(model, modelpath)
