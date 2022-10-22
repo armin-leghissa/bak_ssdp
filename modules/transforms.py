@@ -281,7 +281,7 @@ class SSDInfDataPreprocess(nn.Module):
     Dataset preprocess for inference only.
     Performs the minimum required transforms crop and resize, no padding.
     """
-    def __init__(self, size=(300,300), getlabels=LabelEncodeSimple(), cutout=0.45):
+    def __init__(self, size=(300,300), getlabels=LabelEncodeSimple(), cutout=0.42):
         super().__init__()
         self.crop = SSDBottomCenterCrop(cutout=cutout)
         self.resize = T.Resize(size, antialias=True)

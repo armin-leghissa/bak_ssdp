@@ -52,6 +52,9 @@ class A:
     NOTE: This is just a subset of the original specification.
     See: http://p-destre.di.ubi.pt/download.html
     """
+    def index(attr:str):
+        return A.__dict__[attr]
+
     gender=0
     age=1
     height=2
@@ -73,7 +76,8 @@ class L:
     def sizes():
         return tuple(len(x) for x in L.__dict__.values() if isinstance(x, tuple))
     def labels(attr):
-        return L.__dict__[attr]
+        if isinstance(attr, str): return L.__dict__[attr]
+        elif isinstance(attr, int): return L.labels(L.attributes()[attr])
 
     gender=(
         'unknown',
@@ -162,7 +166,7 @@ class PDESTREI(Dataset):
     and at the JSS Science and Technology University (India).
     """
 
-    def __init__(self, rootdir, data='videos', transform=None, testing=False, training=False, split=0.3):
+    def __init__(self, rootdir, data='videos/original', transform=None, testing=False, training=False, split=0.3):
         self.rootdir = root = Path(rootdir)
         self.video = root/data
         self.annot = root/'annotation.hdf5'
@@ -233,7 +237,7 @@ class PDESTREVid(PDESTREI):
     def __init__(self, rootdir, testing=False, training=False, split=0.3, transform=None):
         super().__init__(
             rootdir,
-            data='videos768',
+            data='videos/768',
             transform=transform,
             testing=testing,
             training=training,

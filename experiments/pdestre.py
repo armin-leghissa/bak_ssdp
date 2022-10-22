@@ -8,7 +8,8 @@ This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 
 import env
 
-from data.pdestre import PDESTREVid, L, A
+from data import pdestre as D
+from data.pdestre import L, A
 from modules.transforms import SSDInfDataPreprocess
 from util.visual import plotBBoxes, plotImage
 from util.timing import PTimer, Precision as P
@@ -16,20 +17,27 @@ from util.timing import PTimer, Precision as P
 
 dset = None
 rel  = False
+fullimg = False
+attrib = 0
 
 
-def loadData(testing=True, training=False):
+def loadData(testing=True, training=False, attr=A.accessories, full=False):
     """
     Testing the train/test split of the hdf5 data set version.
     """
     global dset
     global rel
+    global fullimg
+    global attrib
     rel = True
-    transform = SSDInfDataPreprocess(getlabels=A.accessories, cutout=0.8)
+    fullimg = full
+    attrib = attr
+    transform = (None if full else SSDInfDataPreprocess(getlabels=attr, cutout=0.42))
 
     print("loading data...")
     duration = PTimer(precision=P.ms, gpu=False)
-    dset = PDESTREVid(
+    #dset = D.PDESTREVid(
+    dset = D.PDESTREImg(
         env.DATA_PDESTRE,
         testing=testing,
         training=training,
@@ -46,13 +54,13 @@ def showImage(idx):
 def showBoxes(idx):
     duration = PTimer(precision=P.ms, gpu=False)
     f, b, c = dset[idx]
+    if fullimg: c = c[:,attrib]
     print(f"Frame retrieval took {duration}.")
-    plotBBoxes(f, b, c, labels=L.accessories, relative=rel)
+    plotBBoxes(f, b, c, labels=L.labels(attrib), relative=rel)
 
-def main():
-    loadData(testing=True, training=False)
-    showBoxes(88)
-    #showImage(88)
+def main(attr, full):
+    loadData(testing=True, training=False, attr=attr, full=full)
+    showBoxes(4786)
 
 if __name__=="__main__":
-    main()
+    main(attr=A.accessories, full=False)
