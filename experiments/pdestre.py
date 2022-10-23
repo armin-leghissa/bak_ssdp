@@ -9,7 +9,7 @@ This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 import env
 
 from data import pdestre as D
-from data.pdestre import L, A
+from data.pdestre import L, A, M
 from modules.transforms import SSDInfDataPreprocess
 from util.visual import plotBBoxes, plotImage
 from util.timing import PTimer, Precision as P
@@ -21,7 +21,7 @@ fullimg = False
 attrib = 0
 
 
-def loadData(testing=True, training=False, attr=A.accessories, full=False):
+def loadData(mode=M.Training, split=0.7, attr=A.accessories, full=False):
     """
     Testing the train/test split of the hdf5 data set version.
     """
@@ -39,8 +39,8 @@ def loadData(testing=True, training=False, attr=A.accessories, full=False):
     #dset = D.PDESTREVid(
     dset = D.PDESTREImg(
         env.DATA_PDESTRE,
-        testing=testing,
-        training=training,
+        mode=mode,
+        split=split,
         transform=transform
     )
     print(f"Loading data took {duration}.")
@@ -59,7 +59,7 @@ def showBoxes(idx):
     plotBBoxes(f, b, c, labels=L.labels(attrib), relative=rel)
 
 def main(attr, full):
-    loadData(testing=True, training=False, attr=attr, full=full)
+    loadData(attr=attr, full=full)
     showBoxes(4786)
 
 if __name__=="__main__":

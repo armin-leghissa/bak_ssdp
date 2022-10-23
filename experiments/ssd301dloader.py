@@ -8,7 +8,7 @@ This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 import env
 
 from detectors import config, defaultboxes
-from data.pdestre import PDESTREVid, L
+from data.pdestre import PDESTREVid, M, L
 from modules import transforms as TT
 from modules.encoding import SSDEncoding0, SSDEncoding1
 from modules.loss import SSDLoss
@@ -43,14 +43,16 @@ dtrain = PDESTREVid(
     transform=TT.SSDTrainEvalDataPreprocess(
         crop=TT.SSDBottomRandCrop()
     ),
-    training=True
+    mode=M.Training,
+    split=0.7
 )
 dtest = PDESTREVid(
     env.DATA_PDESTRE,
     transform=TT.SSDTrainEvalDataPreprocess(
         crop=TT.SSDBottomCenterCrop()
     ),
-    testing=True
+    mode=M.Testing,
+    split=0.7
 )
 ldtrain = DataLoader(
     dataset=dtrain,

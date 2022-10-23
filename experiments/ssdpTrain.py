@@ -10,7 +10,7 @@ This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 import env
 
 from detectors.ssd import SSDTrainer, Parameters
-from data.pdestre import PDESTREImg
+from data.pdestre import PDESTREImg, M
 from modules import transforms as TT
 from util.visual import plotValues
 
@@ -22,18 +22,18 @@ dtrain = PDESTREImg(
     transform=TT.SSDTrainEvalDataPreprocess(
         crop=TT.SSDBottomRandCrop(smean=0.92, lsigma=150, tsigma=20)
     ),
-    #split=0.2,
-    split=0.6,
-    training=True
+    mode=M.Training,
+    #split=0.8,
+    split=0.4,
 )
 dtest = PDESTREImg(
     env.DATA_PDESTRE,
     transform=TT.SSDTrainEvalDataPreprocess(
         crop=TT.SSDBottomCenterCrop(cutout=0.42)
     ),
-    #split=0.2,
-    split=0.1,
-    testing=True
+    mode=M.Testing,
+    #split=0.8,
+    split=0.9,
 )
 
 # default parameters, taken from NVIDIA's base project, aligned empirically.

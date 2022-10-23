@@ -158,6 +158,12 @@ class L:
     )
 
 
+class M:
+    Training=0,
+    Testing=1,
+    Complete=2
+
+
 class PDESTREI(Dataset):
     """
     Interface for PDESTRE datasets.
@@ -166,29 +172,33 @@ class PDESTREI(Dataset):
     and at the JSS Science and Technology University (India).
     """
 
-    def __init__(self, rootdir, data='videos/original', transform=None, testing=False, training=False, split=0.3):
+    def __init__(self, rootdir, data='videos/original', transform=None, mode=M.Complete, split=0.8):
         self.rootdir = root = Path(rootdir)
         self.video = root/data
         self.annot = root/'annotation.hdf5'
         self.transform = (jit.script(transform) if transform else None)
         self.h5db = h5db = h5py.File(self.annot, "r")
-        self.testing=testing
-        self.training=training
+        self.mode = mode
         self.split = split
 
-        # calculate split and data subset:
         tracks = tuple(h5db['videos'].keys())
         accframes = h5db['accframes']
-        split = round(len(accframes)*split)
-        if testing:
+
+        # calculate split and data subset:
+        if mode == M.Training:
+            l = len(accframes)
+            split = round(l*split)
             self.accframes = accframes[:split]
             self.tracks = tracks[:split]
-        elif training:
+        elif mode == M.Testing:
+            l = len(accframes)
+            split = round(l*split)
             self.accframes = accframes[split:]-accframes[split-1]
             self.tracks = tracks[split:]
         else:
             self.accframes = accframes
             self.tracks = tracks
+            self.split = 1.0
 
     def __len__(self):
         return self.accframes[-1]
@@ -234,13 +244,12 @@ class PDESTREVid(PDESTREI):
     PDESTRE dataset for videos.
     """
 
-    def __init__(self, rootdir, testing=False, training=False, split=0.3, transform=None):
+    def __init__(self, rootdir, mode=M.Complete, split=0.8, transform=None):
         super().__init__(
             rootdir,
             data='videos/768',
             transform=transform,
-            testing=testing,
-            training=training,
+            mode=mode,
             split=split
         )
         self.readers = dict()
@@ -269,13 +278,12 @@ class PDESTREImg(PDESTREI):
     PDESTRE dataset for images.
     """
 
-    def __init__(self, rootdir, testing=False, training=False, split=0.3, transform=None):
+    def __init__(self, rootdir, mode=M.Complete, split=0.8, transform=None):
         super().__init__(
             rootdir,
             data='images/1280',
             transform=transform,
-            testing=testing,
-            training=training,
+            mode=mode,
             split=split
         )
 
