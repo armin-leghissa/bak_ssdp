@@ -83,6 +83,9 @@ def plotBBoxes(image, boxes, classes=None, confidences=None, labels=None, relati
     if relative: isize = torch.tensor(image.size)
 
     for i, box in enumerate(boxes):
+        # ignore padding of input tensors
+        if classes is not None and classes[i] == 0: continue
+
         if relative:
             box[:2]*=isize
             box[2:]*=isize
