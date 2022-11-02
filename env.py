@@ -22,9 +22,12 @@ SSD301=MODELPATH/"nvidia_ssd_301.pt"
 
 # SSDP301 based models:
 
-# base models for transer learning
+# base model names for transer learning
 SSDP301Body=MODELPATH/"ssdp301body.pt"
 SSDP301Gender=MODELPATH/"ssdp301gender.pt"
+
+# concrete trained ssdp models
+
 
 # data locations
 DLPATH=Path("/home/armin/Downloads")
