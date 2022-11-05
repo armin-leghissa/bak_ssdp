@@ -50,7 +50,6 @@ params1 = Parameters(
     epochs = 2,
     batchsize = 8,
     learningrate = 5e-4,
-    momentum = 0.9,
     weightdecay = 5e-4,
 
     # training parameters
@@ -67,7 +66,6 @@ params2 = Parameters(
     batchsize = 8,
     #learningrate = 7e-4,
     learningrate = 1e-3,
-    momentum = 0.9,
     weightdecay = 5e-4,
 
     # training parameters

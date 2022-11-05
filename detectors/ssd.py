@@ -28,7 +28,6 @@ import torch
 from torch import nn, jit
 from torch.utils.data import DataLoader
 from torch.optim.adam import Adam
-#from torch.optim.sgd import SGD
 from torchvision import transforms as T
 
 
@@ -103,7 +102,6 @@ Parameters = NTuple(
         'epochs',
         'batchsize',
         'learningrate',
-        'momentum',
         'weightdecay',
 
         # training parameters
@@ -182,7 +180,6 @@ class SSDTrainer:
         # lr calculation also taken from original project:
         #lr = p.learningrate * (p.batchsize / 32)
         self.optimizer = Adam(mparams, lr=p.learningrate,  weight_decay=p.weightdecay)
-        #self.optimizer = SGD(mparams, lr=lr,  weight_decay=p.weightdecay, momentum=p.momentum)
 
     def _init_loaders(self):
         w = 2 #os.cpu_count()
