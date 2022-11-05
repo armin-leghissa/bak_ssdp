@@ -244,10 +244,10 @@ class PDESTREVid(PDESTREI):
     PDESTRE dataset for videos.
     """
 
-    def __init__(self, rootdir, mode=M.Complete, split=0.8, transform=None):
+    def __init__(self, rootdir, size='768', mode=M.Complete, split=0.8, transform=None):
         super().__init__(
             rootdir,
-            data='videos/768',
+            data=f"videos/{size}",
             transform=transform,
             mode=mode,
             split=split
@@ -278,10 +278,10 @@ class PDESTREImg(PDESTREI):
     PDESTRE dataset for images.
     """
 
-    def __init__(self, rootdir, mode=M.Complete, split=0.8, transform=None):
+    def __init__(self, rootdir, size='1280', mode=M.Complete, split=0.8, transform=None):
         super().__init__(
             rootdir,
-            data='images/1280',
+            data=f"images/{size}",
             transform=transform,
             mode=mode,
             split=split
