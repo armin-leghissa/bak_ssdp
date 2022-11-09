@@ -1,6 +1,7 @@
 """
 Created on Tue Jun 14 22:36:45 2022
 @author: armin
+
 Simple test and playground for SSD301 version and pdestre.
 This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 """

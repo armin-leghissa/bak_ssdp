@@ -1,9 +1,9 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """
 Created on Sat Nov  6 18:05:28 2021
-
 @author: armin
+
+Tests on gpu and cpu.
+This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 """
 
 from time import perf_counter_ns as time

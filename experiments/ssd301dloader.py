@@ -1,7 +1,8 @@
 """
 Created on Fri Jun 17 10:58:27 2022
 @author: armin
-dtrainLoader test with dtrain Preprocessor and augmentation for training and inference.
+
+DataLoader test with dtrain Preprocessor and augmentation for training and inference.
 This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 """
 

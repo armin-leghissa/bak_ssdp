@@ -1,10 +1,9 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """
 Created on Sat Oct 16 14:41:39 2021
-
 @author: armin
-@brief: file path locations for resources.
+
+File path locations for resources.
+This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 """
 
 from pathlib import Path

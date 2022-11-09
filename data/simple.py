@@ -1,9 +1,9 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """
 Created on Tue Mar 29 18:49:13 2022
-
 @author: armin
+
+Simple data sets for only retrieving images as tensors.
+This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 """
 
 import os

@@ -1,10 +1,9 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """
-Testing model summary and complexity of fully connected layer architectures.
 Created on Thu Apr 21 21:20:36 2022
-
 @author: armin
+
+Testing model summary and complexity of fully connected layer architectures.
+This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 """
 
 from torch import nn

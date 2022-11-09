@@ -1,13 +1,10 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """
-Some less important expermiments on video streams.
-
 Created on Sun Apr  3 19:37:31 2022
-
 @author: armin
-"""
 
+Some less important expermiments on video streams.
+This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
+"""
 
 import env
 from util.visual import plotImage
