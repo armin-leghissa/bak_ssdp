@@ -36,7 +36,7 @@ dtest = PDESTREImg(
     split=0.95, # ~5k images, shuffled, so suitable sample.
 )
 
-# default parameters, taken from NVIDIA's base project, aligned empirically.
+# default parameters, taken from NVIDIA's base project.
 # epochs = 65,
 # batchsize = 32,
 # milestones = (43, 54),
@@ -83,10 +83,13 @@ trainer = SSDTrainer(
 )
 
 def ff(num):
-    return np.format_float_scientific(num, exp_digits=1)
+    n = np.format_float_scientific(num, exp_digits=1)
+    n = n.replace('.e-', 'm')
+    n = n.replace('e-', 'm')
+    return n
 
-def trainTest():
-    tlosses, elosses = trainer.train(params2)
+def trainTest(params=params[0]):
+    tlosses, elosses = trainer.train(params)
     tlosses = tlosses.numpy()
     elosses = elosses.numpy()
 
@@ -101,20 +104,24 @@ def trainTest():
         xs,
         (tlosses,f'train {nb}@{p.batchsize}'),
         (approx, 'approx'),
-        (elosses, 'eval'),
+        (elosses, f'eval loss={elosses[-1]:.2f}'),
         xlab='batches',
         ylab='loss',
-        title=f'gender_{p.snapshotname} (ep={p.epochs}, lr={ff(p.learningrate)}, dur={trainer.duration})'
+        title=f'gender_{p.snapshotname}: ep={p.epochs}, lr={ff(p.learningrate)}, wd={ff(p.weightdecay)}, dur={trainer.duration}'
     )
 
 def checkDatasets():
     print(f"Trainset : {len(dtrain)}")
     print(f"Testset  : {len(dtest)}")
 
+def trainSeries(params=params):
+    for p in params:
+        trainTest(p)
 
 def main():
     checkDatasets()
-    trainTest()
+    #trainTest()
+    trainSeries()
 
 if __name__=="__main__":
     main()

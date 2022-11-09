@@ -21,7 +21,7 @@ fullimg = False
 attrib = 0
 
 
-def loadData(mode=M.Training, split=0.7, attr=A.accessories, full=False):
+def loadData(mode=M.Testing, split=0.7, attr=A.accessories, full=False):
     """
     Testing the train/test split of the hdf5 data set version.
     """
@@ -62,6 +62,13 @@ def showBoxes(idx):
     if fullimg: c = c[:,attrib]
     print(f"Frame retrieval took {duration}.")
     plotBBoxes(f, b, c, labels=L.labels(attrib), relative=rel)
+
+def showAllBoxes(step=75):
+    i = 0
+    s = len(dset)
+    while i < s:
+        showBoxes(i)
+        i+=step
 
 def main(attr, full):
     loadData(attr=attr, full=full)
