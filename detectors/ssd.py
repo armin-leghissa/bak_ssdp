@@ -185,8 +185,8 @@ class SSDTrainer:
         w = 2 #os.cpu_count()
         bstrain = self.parameters.batchsize
         bstest  = 2*bstrain
-        self.trainloader = DataLoader(self.trainset, batch_size=bstrain, pin_memory=True, num_workers=w, shuffle=True)
-        self.testloader  = DataLoader(self.testset, batch_size=bstest, pin_memory=True, num_workers=w, shuffle=False)
+        self.trainloader = DataLoader(self.trainset, batch_size=bstrain, pin_memory=True, num_workers=w)
+        self.testloader  = DataLoader(self.testset, batch_size=bstest, pin_memory=True, num_workers=w)
 
     def _test(self):
         data = iter(self.testloader)

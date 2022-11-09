@@ -10,11 +10,12 @@ This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 
 
 import h5py
+import numpy as np
 
 from pathlib import Path
 from bisect import bisect_right as bright
 
-from torch import from_numpy, jit
+import torch as t
 from torch.utils.data import Dataset
 from torchvision import io, set_video_backend
 
@@ -172,39 +173,42 @@ class PDESTREI(Dataset):
     and at the JSS Science and Technology University (India).
     """
 
+    PERMUTATION = None
+
+
     def __init__(self, rootdir, data='videos/original', transform=None, mode=M.Complete, split=0.8):
         self.rootdir = root = Path(rootdir)
         self.video = root/data
         self.annot = root/'annotation.hdf5'
-        self.transform = (jit.script(transform) if transform else None)
+        self.transform = (t.jit.script(transform) if transform else None)
         self.h5db = h5db = h5py.File(self.annot, "r")
         self.mode = mode
         self.split = split
 
-        tracks = tuple(h5db['videos'].keys())
-        accframes = h5db['accframes']
+        self.tracks = tuple(h5db['videos'].keys())
+        self.accframes = h5db['accframes']
+        l = self.accframes[-1]
+
+        # global permutation shared by train and test set
+        if PDESTREI.PERMUTATION is None:
+            PDESTREI.PERMUTATION = np.random.permutation(l)
 
         # calculate split and data subset:
         if mode == M.Training:
-            l = len(accframes)
             split = round(l*split)
-            self.accframes = accframes[:split]
-            self.tracks = tracks[:split]
+            self.permutation = PDESTREI.PERMUTATION[:split]
         elif mode == M.Testing:
-            l = len(accframes)
             split = round(l*split)
-            self.accframes = accframes[split:]-accframes[split-1]
-            self.tracks = tracks[split:]
+            self.permutation = PDESTREI.PERMUTATION[split:]
         else:
-            self.accframes = accframes
-            self.tracks = tracks
+            self.permutation = PDESTREI.PERMUTATION
             self.split = 1.0
 
     def __len__(self):
-        return self.accframes[-1]
+        return len(self.permutation)
 
     def __getitem__(self, index):
-        f, b, c = self._fetchItem(index)
+        f, b, c = self._fetchItem(self.permutation[index])
         if self.transform: return self.transform((f, b, c))
         else: return f, b, c
 
@@ -216,7 +220,7 @@ class PDESTREI(Dataset):
         classes = vdata['classes'][start:end]
         boxes   = vdata['boxes'][start:end]
         frame = self._getFrame(ti, tn, fv)
-        return frame, from_numpy(boxes), from_numpy(classes)
+        return frame, t.from_numpy(boxes), t.from_numpy(classes)
 
     def _frameInfo(self, index):
         """
@@ -234,9 +238,6 @@ class PDESTREI(Dataset):
         This method has to be implemented by subclasses.
         """
         pass
-
-    def nTracks(self):
-        return len(self.tracks)
 
 
 class PDESTREVid(PDESTREI):

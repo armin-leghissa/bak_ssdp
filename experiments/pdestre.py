@@ -43,6 +43,7 @@ def loadData(mode=M.Training, split=0.7, attr=A.accessories, full=False):
     #dset = D.PDESTREVid(
     dset = D.PDESTREImg(
         env.DATA_PDESTRE,
+        size='1536',
         mode=mode,
         split=split,
         transform=transform
