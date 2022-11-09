@@ -10,7 +10,7 @@ import env
 
 from data import pdestre as D
 from data.pdestre import L, A, M
-from modules.transforms import SSDInfDataPreprocess
+from modules import transforms as TT
 from util.visual import plotBBoxes, plotImage
 from util.timing import PTimer, Precision as P
 
@@ -32,7 +32,11 @@ def loadData(mode=M.Training, split=0.7, attr=A.accessories, full=False):
     rel = True
     fullimg = full
     attrib = attr
-    transform = (None if full else SSDInfDataPreprocess(getlabels=attr, cutout=0.42))
+    #transform = (None if full else SSDInfDataPreprocess(getlabels=attr, cutout=0.42))
+    transform=TT.SSDTrainEvalDataPreprocess(
+        getlabels=attr,
+        crop=TT.SSDCenterRandCrop(ymean=0.7, smean=315, ssigma=9)
+    )
 
     print("loading data...")
     duration = PTimer(precision=P.ms, gpu=False)

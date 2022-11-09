@@ -20,20 +20,20 @@ import numpy as np
 dtrain = PDESTREImg(
     env.DATA_PDESTRE,
     transform=TT.SSDTrainEvalDataPreprocess(
-        crop=TT.SSDBottomRandCrop(smean=0.92, lsigma=150, tsigma=20)
+        crop=TT.SSDCenterRandCrop(ymean=0.7, smean=315, ssigma=9)
     ),
     mode=M.Training,
-    #split=0.8,
-    split=0.4,
+    split=0.8,
+    #split=0.4,
 )
 dtest = PDESTREImg(
     env.DATA_PDESTRE,
     transform=TT.SSDTrainEvalDataPreprocess(
-        crop=TT.SSDBottomCenterCrop(cutout=0.42)
+        crop=TT.SSDCenterRandCrop(ymean=0.7, smean=315, ssigma=9)
     ),
     mode=M.Testing,
     #split=0.8,
-    split=0.9,
+    split=0.95, # ~5k images, shuffled, so suitable sample.
 )
 
 # default parameters, taken from NVIDIA's base project, aligned empirically.

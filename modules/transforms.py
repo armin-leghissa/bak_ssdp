@@ -95,108 +95,64 @@ class SSDFloatImage(nn.Module):
         return f, b, c
 
 
-class SSDBottomCenterCrop(nn.Module):
+class SSDCenterRandCrop(nn.Module):
     """
-    Crops a quadratic cutout at the bottom center of the original image.
-    In most pedestrian images, at the top is just sky and therefore there's no pedestrian.
-    """
-    def __init__(self, cutout=0.8):
-        """
-        Parameters
-        ----------
-        cutout : float, optional
-            Height percentage of the original image. The default is 0.8.
-        """
-        super().__init__()
-        self.cutout = cutout
-
-    def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
-        f, b, c = x
-        h, w = f.shape[-2:]
-        s = int(self.cutout * h)
-        l=(w-s)//2
-        t=h-s
-
-        # crop image
-        f = F.crop(f, t, l, s, s)
-
-        # drop box coordinates where center coords are apart from crop window.
-        center = b[:,:2]+(b[:,2:]-b[:,:2])/2
-        cmin = torch.tensor((l/w, t/h), dtype=torch.float, device=f.device)
-        cmax = torch.tensor(((l+s)/w, 1.0), dtype=torch.float, device=f.device)
-        mask = (center >= cmin) & (center < cmax)
-        mask = mask[:,0] & mask[:,1]
-        b=b[mask]
-        c=c[mask]
-
-        # transform box coordinates
-        b*=torch.tensor((w, h, w, h), dtype=torch.float, device=f.device)
-        b-=torch.tensor((l, t, l, t), dtype=torch.float, device=f.device)
-        b/=s
-
-        # clip boxes overlapping the crop window to get valid coords within range [0..1].
-        b.clamp_(0., 1.)
-
-        return f, b, c
-
-
-class SSDBottomRandCrop(nn.Module):
-    """
-    Crops a quadratic cutout at the bottom center of the original image.
-    The random cutout position is normally distributed around the center.
-    In most pedestrian images, at the top is just sky, the probability of pedestrians is low.
+    Randomly crops a quadratic cutout around the center of the input image.
+    The size and the position of the crop area are normally distributed arond the defined start position.
     The module tries up to imax times to catch any objects within the crop area.
     """
-    def __init__(self, minsize=300, smean=0.5, lsigma=40, tsigma=20):
+
+    def __init__(self, ymean:float=0.5, smean:int=400, ssigma:int=12):
         """
         Parameters
         ----------
-        minsize : int, optional
-            Minimum crop size. The default is 300.
-        smean : float, optional
-            Mean factor between minsize and maxsize, range: [0..1]. The default is 0.5.
-            A mean of 0 leads size=h, a mean of 1 leads to size=minsize. The bigger the mean, the bigger the zoom.
-        lsigma : int, optional
-            Standard deviation for left margin (px). The default is 40.
-        tsigma : int, optional
-            Standard deviation for top margin (px). The default is 20.
+        ymean : float, optional
+            Relative mean vertical center position of crop area. The default is 0.5.
+        smean : int, optional
+            Mean crop area size in px. The default is 400.
+        ssigma : int, optional
+            Standard deviation of crop area in px. The default is 12.
         """
         super().__init__()
-        self.minsize = minsize
+        # The factor of sigma for clamping the range of normal distribution.
+        self.alpha = 4
+        # Max number of trials in finding objects
+        self.trials = 200
+        self.ymean = ymean
         self.smean = smean
-        self.lsigma = lsigma
-        self.tsigma = tsigma
+        self.ssigma = ssigma
 
     def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
         f, b, c = x
-        h, w = f.shape[-2:]
-        t, l, s = torch.tensor(0), torch.tensor(0), torch.tensor(0)
-        i = 0
-        imax = 200
+        dev = f.device
 
-        tmax = h-self.minsize
-        tmean = tmax*self.smean
-        tsigma = self.tsigma
-        lsigma = self.lsigma
+        wh = torch.tensor(f.shape[-2:], device=dev).flip(0)
+        s, p = torch.tensor(0), torch.tensor((0,0))
         mask = torch.tensor(True)
 
-        while i < imax:
-            # calculate t(op), so crop size normally distributed between minsize and imageh
-            t = torch.normal(mean=tmean, std=float(tsigma), size=(1,))
-            t = t.clamp(0, tmax).round().to(torch.int)
-            s = h-t
+        smean = self.smean
+        ssigma = self.ssigma
+        alpha = float(self.alpha)
 
-            # calculate l(eft), so crop position normally distributed around center
-            lmax = w-s
-            lmean = lmax/2
-            l = torch.normal(mean=float(lmean), std=float(lsigma), size=(1,))
-            l = l.clamp(0, int(lmax)).round().to(torch.int)
+        i = 0
+        while i < self.trials:
+            # calculate s(ize), of crop area, normally distributed around smean
+            s = torch.normal(mean=float(smean), std=float(ssigma), size=(1,), device=dev)
+            s = s.clamp(0, wh[1]).round().to(torch.int)[0]
 
-            # drop box coordinates where center coords are apart from crop window.
+            # calculate p(osition) of crop area, normally distributed around pmean
+            pmin = torch.zeros(2, device=dev)
+            pmax = wh-s
+            pmean = pmax*torch.tensor((0.5, self.ymean), device=dev)
+            psigma = (pmax-pmean)/alpha
+            p = torch.normal(mean=pmean, std=psigma)
+            p = p.clamp(min=pmin, max=pmax).round().to(torch.int)
+
+            # drop box coordinates which center coords are outside of crop window.
             center = b[:,:2]+(b[:,2:]-b[:,:2])/2
-            cmin = torch.cat((l/w, t/h))
-            cmax = torch.cat(((l+s)/w, torch.ones(1)))
-            mask = (center >= cmin) & (center < cmax)
+            cmin = p/wh
+            cmax = cmin+s/wh
+            mask = (center > cmin) & (center < cmax)
             mask = mask[:,0] & mask[:,1]
 
             if mask.count_nonzero() > 0:
@@ -204,18 +160,18 @@ class SSDBottomRandCrop(nn.Module):
             else:
                 i += 1
                 if i%10 == 0:
-                    lsigma += 10
-                    tsigma += 2
-                    tmean -= 5
+                    smean += 10
+                    ssigma += 2
+                    alpha -= 0.125
 
         # crop image, boxes and classes
-        f = F.crop(f, t[0], l[0], s[0], s[0])
+        f = F.crop(f, p[1], p[0], s, s)
         b = b[mask]
         c = c[mask]
 
         # transform box coordinates
-        b *= torch.tensor((w, h, w, h), dtype=torch.float, device=f.device)
-        b -= torch.cat((l, t, l, t))
+        b *= torch.cat((wh, wh))
+        b -= torch.cat((p, p))
         b /= s
 
         # clip boxes overlapping the crop window to get valid coords within range [0..1].
@@ -298,9 +254,9 @@ class SSDInfDataPreprocess(nn.Module):
     Dataset preprocess for inference only.
     Performs the minimum required transforms crop and resize, no padding.
     """
-    def __init__(self, size=(300,300), getlabels=LabelEncodeSimple(), cutout=0.42):
+    def __init__(self, size=(300,300), getlabels=LabelEncodeSimple(), crop=SSDCenterRandCrop()):
         super().__init__()
-        self.crop = SSDBottomCenterCrop(cutout=cutout)
+        self.crop = crop
         self.resize = T.Resize(size, antialias=True)
         self.getlabels = (getlabels if isinstance(getlabels, nn.Module) else LabelEncodeSimple(getlabels))
 
@@ -317,7 +273,7 @@ class SSDTrainEvalDataPreprocess(nn.Module):
     Performs augmentation transforms crop and resize randomly/fixed and target padding.
     It is intended for usage in dataset preprocess, before batch sampling.
     """
-    def __init__(self, size=(300,300), getlabels=LabelEncodeSimple(), crop=SSDBottomRandCrop(smean=0.8, lsigma=150, tsigma=20)):
+    def __init__(self, size=(300,300), getlabels=LabelEncodeSimple(), crop=SSDCenterRandCrop()):
         super().__init__()
         self.crop = crop
         self.resize = T.Resize(size, antialias=True)
