@@ -23,6 +23,7 @@ from torchvision import io, set_video_backend
 # we want to utilize ffmpeg backend.
 set_video_backend('video_reader')
 
+
 class F:
     """
     F(ields) encoding of the P-DESTRE dataset.

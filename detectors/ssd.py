@@ -179,7 +179,7 @@ class SSDTrainer:
         p = self.parameters
         # lr calculation also taken from original project:
         #lr = p.learningrate * (p.batchsize / 32)
-        self.optimizer = Adam(mparams, lr=p.learningrate,  weight_decay=p.weightdecay)
+        self.optimizer = Adam(mparams, lr=p.learningrate, weight_decay=p.weightdecay)
 
     def _init_loaders(self):
         w = 2 #os.cpu_count()
