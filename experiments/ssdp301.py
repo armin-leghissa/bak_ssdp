@@ -11,6 +11,7 @@ import env
 from detectors.ssd import SSDDetector
 from data.pdestre import PDESTREImg, L
 from modules import transforms as TT
+from modules import containers as C
 from modules import networks as N
 from util.visual import plotBBoxes
 from util.timing import PTimer
@@ -19,7 +20,7 @@ from torch import device
 
 
 # special preprocessor for ssd data (supports tuple of tensors)
-datapp = TT.Sequential(
+datapp = C.Sequential(
     TT.SSDFloatImage(device=device('cuda')),
     TT.SSDInfDataPreprocess(),
     TT.SSDEvalPP(),

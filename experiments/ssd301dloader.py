@@ -10,6 +10,7 @@ import env
 
 from detectors import config, defaultboxes
 from data.pdestre import PDESTREVid, M, L
+from modules import containers as C
 from modules import transforms as TT
 from modules.encoding import SSDEncoding0, SSDEncoding1
 from modules.loss import SSDLoss
@@ -23,7 +24,7 @@ import torch as t
 
 
 # special preprocessor for ssd dtrain (supports tuple of tensors)
-ttrain = TT.Sequential(
+ttrain = C.Sequential(
     TT.SSDFloatImage(device='cuda'),
     TT.SSDTrainPP(),
 )

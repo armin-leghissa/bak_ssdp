@@ -17,18 +17,6 @@ from torchvision import transforms as T
 from torchvision.transforms import functional as F
 
 
-class Sequential(nn.Sequential):
-    """
-    Sequential which supports a 3-tuple of tensors as input.
-    The nn.Sequential isn't able to correctly infer the input type.
-    See: https://github.com/pytorch/pytorch/issues/19808#
-    """
-    def forward(self, inputs:Tuple[Tensor, Tensor, Tensor]):
-        for module in self.children():
-            inputs = module(inputs)
-        return inputs
-
-
 class RandomGaussianNoise(nn.Module):
     """
     Augmentation transformation which applies gaussian noise on given tensor.

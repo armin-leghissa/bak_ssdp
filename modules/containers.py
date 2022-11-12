@@ -12,9 +12,21 @@ from torch import nn, Tensor
 import torch as t
 
 
+class Sequential(nn.Sequential):
+    """
+    Sequential which supports a 3-tuple of tensors as input.
+    The nn.Sequential isn't able to correctly infer the input type.
+    See: https://github.com/pytorch/pytorch/issues/19808#
+    """
+    def forward(self, inputs:Tuple[Tensor, Tensor, Tensor]):
+        for module in self.children():
+            inputs = module(inputs)
+        return inputs
+
+
 class SSDPipeline(nn.Module):
     """
-    Pipeline module for training/evaluation.
+    Pipeline module for training/testing.
     It composes and executes the logic of proprocessor, encoding, ssd network and loss function.
     """
     def __init__(self, preprocess, encode, network, lossfn):
