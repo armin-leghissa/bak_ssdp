@@ -54,5 +54,5 @@ def conv(i, k, s=1, p=0):
     int
         Output feature side length..
     """
-    x=(i+1*max(0,p)-k)/max(1,s)
+    x=(i+2*max(0,p)-k)/max(1,s)
     return math.floor(x)+1
