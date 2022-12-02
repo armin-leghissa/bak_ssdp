@@ -108,7 +108,6 @@ Parameters = NTuple(
         'snapshotname',
         'attribute',
         'headsonly',
-        'decayonlyweights'
     ]
 )
 
@@ -161,23 +160,19 @@ class SSDTrainer:
             self.trainpipeline = trainpipeline
             self.evalpipeline = evalpipeline
 
-    def _init_optimizer(self, decayonlyweights:bool):
-        if decayonlyweights:
-            # ten cent trick: taken from original project
-            decay, no_decay = [], []
-            for name, param in self.network.named_parameters():
-                if not param.requires_grad:
-                    continue  # frozen weights
-                if len(param.shape) == 1 or name.endswith(".bias"):
-                    no_decay.append(param)
-                else:
-                    decay.append(param)
-            mparams = [{'params': no_decay, 'weight_decay': 0.0}, {'params': decay}]
-        else:
-            mparams = self.network.parameters()
-
+    def _init_optimizer(self):
+        # ten cent trick: taken from original project
+        decay, no_decay = [], []
+        for name, param in self.network.named_parameters():
+            if not param.requires_grad:
+                continue  # frozen weights
+            if len(param.shape) == 1 or name.endswith(".bias"):
+                no_decay.append(param)
+            else:
+                decay.append(param)
+        mparams = [{'params': no_decay, 'weight_decay': 0.0}, {'params': decay}]
         p = self.parameters
-        # lr calculation also taken from original project:
+        # lr calculation from original project (1 GPU):
         #lr = p.learningrate * (p.batchsize / 32)
         self.optimizer = Adam(mparams, lr=p.learningrate, weight_decay=p.weightdecay)
 
@@ -250,7 +245,7 @@ class SSDTrainer:
         self._init_loaders()
         self._init_network()
         self._init_pipelines()
-        self._init_optimizer(decayonlyweights=p.decayonlyweights)
+        self._init_optimizer()
 
         iteration = 0
         tlosses = []
@@ -279,6 +274,7 @@ class SSDTrainer:
             'model': self.network.state_dict(),
             'labels': self.labels
         }
-        name = f"{self.basepath.stem}_{self.parameters.snapshotname}"
+        p = self.parameters
+        name = f"{self.basepath.stem}_{p.attribute}_{p.snapshotname}"
         modelpath = self.basepath.with_stem(name)
         torch.save(model, modelpath)

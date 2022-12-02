@@ -18,7 +18,7 @@ from itertools import accumulate
 from sortedcontainers import SortedSet, SortedDict
 
 annotations = env.DATA_PDESTRE/'annotation'
-videos      = env.DATA_PDESTRE/'videos'
+videos      = env.DATA_PDESTRE/'videos/original'
 hdf5        = env.DATA_PDESTRE/'annotation.hdf5'
 
 csizes = np.array(L.sizes(), dtype=np.uint8)

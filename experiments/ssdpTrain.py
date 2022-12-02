@@ -33,7 +33,7 @@ dtest = PDESTREImg(
     ),
     mode=M.Testing,
     #split=0.8,
-    split=0.95, # ~5k images, shuffled, so suitable sample.
+    split=0.99, # >1k images, shuffled -> representative sample.
 )
 
 # default parameters, taken from NVIDIA's base project.
@@ -44,39 +44,85 @@ dtest = PDESTREImg(
 # momentum = 0.9,
 # weightdecay = 5e-4,
 
-# parameters for testing heads-only training
-params1 = Parameters(
-    # hyper parameters
-    epochs = 2,
-    batchsize = 8,
-    learningrate = 5e-4,
-    weightdecay = 5e-4,
 
-    # training parameters
-    snapshotname = '0heads',
-    attribute = 'gender',
-    headsonly = True,
-    decayonlyweights=True,
-)
-
-# parameters for testing complete training
-params2 = Parameters(
-    # hyper parameters
-    epochs = 2,
-    batchsize = 8,
-    #learningrate = 7e-4,
-    learningrate = 1e-3,
-    weightdecay = 5e-4,
-
-    # training parameters
-    snapshotname = '1feat_2a',
-    attribute = 'gender',
-    headsonly = False,
-    decayonlyweights=False,
-)
+# parameters for complete training
+params = [
+    Parameters(
+        epochs = 1,
+        batchsize = 10,
+        learningrate = 4e-3,
+        weightdecay = 5e-4,
+        snapshotname = '10b4l5w',
+        attribute = 'gender',
+        headsonly = False,
+    ),
+    Parameters(
+        epochs = 1,
+        batchsize = 12,
+        learningrate = 5e-3,
+        weightdecay = 5e-4,
+        snapshotname = '12b5l5w',
+        attribute = 'gender',
+        headsonly = False,
+    ),
+    Parameters(
+        epochs = 1,
+        batchsize = 10,
+        learningrate = 4e-3,
+        weightdecay = 5e-4,
+        snapshotname = '10b4l5w',
+        attribute = 'height',
+        headsonly = False,
+    ),
+    Parameters(
+        epochs = 1,
+        batchsize = 12,
+        learningrate = 5e-3,
+        weightdecay = 5e-4,
+        snapshotname = '12b5l5w',
+        attribute = 'height',
+        headsonly = False,
+    ),
+    Parameters(
+        epochs = 1,
+        batchsize = 10,
+        learningrate = 4e-3,
+        weightdecay = 5e-4,
+        snapshotname = '10b4l5w',
+        attribute = 'body',
+        headsonly = False,
+    ),
+    Parameters(
+        epochs = 1,
+        batchsize = 12,
+        learningrate = 5e-3,
+        weightdecay = 5e-4,
+        snapshotname = '12b5l5w',
+        attribute = 'body',
+        headsonly = False,
+    ),
+    Parameters(
+        epochs = 1,
+        batchsize = 10,
+        learningrate = 4e-3,
+        weightdecay = 5e-4,
+        snapshotname = '10b4l5w',
+        attribute = 'ethnicity',
+        headsonly = False,
+    ),
+    Parameters(
+        epochs = 1,
+        batchsize = 12,
+        learningrate = 5e-3,
+        weightdecay = 5e-4,
+        snapshotname = '12b5l5w',
+        attribute = 'ethnicity',
+        headsonly = False,
+    )
+]
 
 trainer = SSDTrainer(
-    basepath = env.SSDP301Gender,
+    basepath = env.SSDP301,
     trainset = dtrain,
     testset = dtest,
     optimize = True,
@@ -107,7 +153,7 @@ def trainTest(params=params[0]):
         (elosses, f'eval loss={elosses[-1]:.2f}'),
         xlab='batches',
         ylab='loss',
-        title=f'gender_{p.snapshotname}: ep={p.epochs}, lr={ff(p.learningrate)}, wd={ff(p.weightdecay)}, dur={trainer.duration}'
+        title=f'{p.attribute}_{p.snapshotname}: b={p.batchsize}, l={ff(p.learningrate)}, w={ff(p.weightdecay)}  ({trainer.duration})'
     )
 
 def checkDatasets():
