@@ -7,7 +7,7 @@ This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 """
 
 import env
-from data.pdestre import F, L
+from data.pdestre import L, A
 
 import csv
 import h5py
@@ -24,6 +24,31 @@ hdf5        = env.DATA_PDESTRE/'annotation.hdf5'
 csizes = np.array(L.sizes(), dtype=np.uint8)
 
 
+class F:
+    """
+    F(ields) encoding of the P-DESTRE dataset.
+    The numbers encode the data field indices in the original csv file.
+    NOTE: This is just a subset of the original specification.
+    See: http://p-destre.di.ubi.pt/download.html
+    """
+    def attributes():
+        return tuple(x for x in F.__dict__.values() if isinstance(x, int))[5:]
+    def coords():
+        return tuple(x for x in F.__dict__.values() if isinstance(x, int))[1:5]
+
+    frame=0
+    x, y, w, h = 2, 3, 4, 5
+    gender=10
+    age=11
+    height=12
+    body=13
+    ethnicity=14
+    haircolor=15
+    glasses=19
+    accessories=24
+    action=25
+
+
 def parseTracks():
     """
     Parse annotations directory for all annotation files.
@@ -31,6 +56,7 @@ def parseTracks():
     h5db = h5py.File(hdf5, "w")
     videos = h5db.create_group('videos', track_order=True)
     accframes = []
+    detections = []
 
     for trackfile in SortedSet((f for f in annotations.iterdir())):
         with trackfile.open(mode='r') as file:
@@ -39,7 +65,8 @@ def parseTracks():
 
             # create group for each track
             track = videos.create_group(tname)
-            nframes, size = parseTrack(track, data, tname)
+            nframes, size, classes = parseTrack(track, data, tname)
+            detections.append(classes)
             print(f"Parsed {tname}, size={size}.")
 
             if accframes: accframes.append(accframes[-1]+nframes)
@@ -47,7 +74,7 @@ def parseTracks():
 
     h5db.create_dataset("accframes", dtype=np.uint32, data=accframes, compression="gzip", compression_opts=9)
     h5db.close()
-
+    return np.concatenate(detections)
 
 def parseTrack(track, data, tname):
     """
@@ -64,7 +91,6 @@ def parseTrack(track, data, tname):
     duration = float(meta['duration'])
     a, b = meta['r_frame_rate'].split('/')
     fps = float(a)/float(b)
-
     del meta, a, b
 
     # each row is a frame annotation
@@ -76,12 +102,10 @@ def parseTrack(track, data, tname):
             print(f"WARNING! Track '{tname}': indices exceed vframes={vframes}")
             break
 
-        # attribute classes (rotate right, therefore the 'unknown' label gets index=0)
+        # attribute classes
         cvector = np.fromiter((int(row[a]) for a in F.attributes()), dtype=np.uint8)
-        cvector = (cvector+1)%csizes
-        # ltwh format
         bvector = np.fromiter((float(row[c]) for c in F.coords()), dtype=np.float32)
-        # ltrb = p1p2 format, needed by SSD
+        # ltwh -> ltrb = p1p2 format, needed by SSD
         bvector[2:]+=bvector[:2]
         # make relative box coords, so we can utilize different video sizes
         bvector[:2]/=size
@@ -104,12 +128,41 @@ def parseTrack(track, data, tname):
     track.create_dataset('boxes', dtype=np.float32, data=bboxes, compression="gzip", compression_opts=9)
     track.create_dataset('classes', dtype=np.uint8, data=classes, compression="gzip", compression_opts=9)
     track.create_dataset('frames', dtype=np.uint32, data=accframes, compression="gzip", compression_opts=9)
-    return nframes, tuple(size.astype(np.uint32))
+    return nframes, tuple(size.astype(np.uint32)), np.stack(classes)
 
+def getZeroIndices(allclasses):
+    zis0, zis1 = [], []
+    for a in range(A.count()):
+        size = L.sizes()[a]
+        labels = allclasses[:,a]
+        counts = np.count_nonzero(np.arange(size)==labels[:,None], axis=0)
+        zi = np.where(counts==0)[0].astype(np.uint8)
+        # original and corrected indices for iterative application
+        zis0.append(zi)
+        zis1.append(zi-np.arange(len(zi), dtype=np.uint8))
+    return zis0, zis1
+
+def removeZeroCountLabels(zis):
+    h5db = h5py.File(hdf5, "r+")
+    videos = h5db['videos'].values()
+
+    for v in videos:
+        classes = v['classes'][...]
+        for a in range(A.count()):
+            # update pdestre metadata here.
+            c = classes[:,a]
+            for z in zis[a]: c -= (c > z)
+        # no label shall have index 0 (for background only)
+        classes += 1
+        v['classes'][...] = classes
+    h5db.close()
 
 def main():
     #h5py.get_config().track_order = True
-    parseTracks()
+    allclasses = parseTracks()
+    ziorig, zicorrected = getZeroIndices(allclasses)
+    for zi in ziorig: print(zi)
+    removeZeroCountLabels(zicorrected)
 
 if __name__=="__main__":
     main()

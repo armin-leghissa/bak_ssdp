@@ -21,7 +21,7 @@ model = model300['model']
 
 # save unified model (convert labels format for the sake of unified usage)
 labels = model300['label_map']
-labels = tuple(labels.values()) # also contains background label
+labels = tuple(labels.values())[1:] # ignore background label
 
 # new dictionary wit currently only labels and parameters
 model300n = {

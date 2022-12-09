@@ -102,11 +102,13 @@ def plotBBoxes(image, boxes, classes=None, confidences=None, labels=None, relati
         ax.add_patch(rect)
 
         if classes is not None:
+            # align indices after backrounds have been filtered
+            klass = classes[i]-1
             if confidences is not None:
                 conf = confidences[i]*100
-                label = f"{labels[classes[i]]} {conf:.0f}%"
+                label = f"{labels[klass]} {conf:.0f}%"
             else:
-                label = f"{labels[classes[i]]}"
+                label = f"{labels[klass]}"
             ax.text(
                 x+1, y-1, label,
                 va='bottom',

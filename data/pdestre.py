@@ -24,30 +24,6 @@ from torchvision import io, set_video_backend
 set_video_backend('video_reader')
 
 
-class F:
-    """
-    F(ields) encoding of the P-DESTRE dataset.
-    The numbers encode the data field indices in the original csv file.
-    NOTE: This is just a subset of the original specification.
-    See: http://p-destre.di.ubi.pt/download.html
-    """
-    def attributes():
-        return tuple(x for x in F.__dict__.values() if isinstance(x, int))[5:]
-    def coords():
-        return tuple(x for x in F.__dict__.values() if isinstance(x, int))[1:5]
-
-    frame=0
-    x, y, w, h = 2, 3, 4, 5
-    gender=10
-    age=11
-    height=12
-    body=13
-    ethnicity=14
-    haircolor=15
-    glasses=19
-    accessories=24
-    action=25
-
 class A:
     """
     A(ttributes) encoding of the P-DESTRE dataset.
@@ -56,6 +32,8 @@ class A:
     """
     def index(attr:str):
         return A.__dict__[attr]
+    def count():
+        return len(tuple(x for x in A.__dict__.keys() if not x.startswith('_'))[2:])
 
     gender=0
     age=1
@@ -70,6 +48,7 @@ class A:
 class L:
     """
     L(abels) of the corresponding attributes of the P-DESTRE dataset.
+    Labels with zero count have been removed (uncommented).
     NOTE: This is just a subset of the original specification.
     See: http://p-destre.di.ubi.pt/download.html
     """
@@ -82,12 +61,11 @@ class L:
         elif isinstance(attr, int): return L.labels(L.attributes()[attr])
 
     gender=(
-        'unknown',
         'male',
         'female',
+        'unknown',
     )
     age=(
-        'unknown',
         '0-11',
         '12-17',
         '18-24',
@@ -95,68 +73,69 @@ class L:
         '35-44',
         '45-54',
         '55-64',
-        '>65',
+        #'>65',
+        'unknown',
     )
     height=(
-        'unknown',
         'child',
         'short',
         'medium',
         'tall',
+        #'unknown',
     )
     body=(
-        'unknown',
         'thin',
         'medium',
         'fat',
+        #'unknown',
     )
     ethnicity=(
-        'unknown',
         'white',
         'black',
         'asian',
         'indian',
+        #'unknown',
     )
     haircolor=(
-        'unknown',
         'black',
         'brown',
         'blond',
-        'red',
+        #'red',
         'gray',
         'occluded',
+        'unknown',
     )
     glasses=(
-        'unknown',
         'optical',
         'sun',
         'none',
+        'unknown',
     )
     accessories=(
-        'unknown',
         'bag',
         'backpack',
         'trolley bag',
-        'umbrella',
-        'sport bag',
+        #'umbrella',
+        #'sport bag',
         'market bag',
         'nothing',
+        'unknown',
     )
     action=(
-        'trading',
         'walking',
-        'running',
+        #'running',
         'standing',
         'sitting',
-        'cycling',
-        'exercising',
-        'petting',
+        #'cycling',
+        #'exercising',
+        #'petting',
         'telephoning',
-        'leaving bag',
-        'falling',
-        'fighting',
-        'dating',
-        'offending',
+        #'leaving bag',
+        #'falling',
+        #'fighting',
+        #'dating',
+        #'offending',
+        #'trading',
     )
 
 

@@ -50,8 +50,7 @@ class SSDDetector():
         # load model
         model = torch.load(modelfile)
         network.load_state_dict(model['model'])
-        # we don't need the 'background' label for classifying.
-        self.labels = model['labels'][1:]
+        self.labels = model['labels']
 
         # create processor pipeline
         process = nn.Sequential()

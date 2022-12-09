@@ -13,12 +13,12 @@ import pandas as pd
 import matplotlib.pyplot as plt
 
 from data.pdestre import L
-from util.timing import PTimer, Precision as P
+from util.timing import Timer
 
 
 dset = None
 rel  = True
-duration = PTimer(precision=P.ms, gpu=False)
+duration = Timer()
 
 annot = env.DATA_PDESTRE/'annotation.hdf5'
 h5db = h5py.File(annot, "r")
@@ -28,7 +28,8 @@ data=None
 def getSeries(attrib, sort=True, normalize=True):
     series=data.groupby(attrib).size()
     # sanitize series, not all classes might be utilized
-    series=series.reindex(index=range(len(L.labels(attrib))), fill_value=0)
+    #series=series.reindex(index=range(len(L.labels(attrib))), fill_value=0)
+    series=series.reindex(index=range(1, len(L.labels(attrib))+1), fill_value=0)
     series.set_axis(L.labels(attrib), inplace=True)
     if sort: series.sort_values(inplace=True)
     series.name = f"Attribute '{attrib}'"

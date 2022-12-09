@@ -47,7 +47,8 @@ class SSDFactory:
     def create4TrainHeadsOnly(self, attribute:str, path:Path=None):
         ssd301 = self._loadSSD()
         labels = L.labels(attribute)
-        ssd301.nlabels = len(labels)
+        # nlabels and +1 for implicit background class
+        ssd301.nlabels = len(labels)+1
         ssd301._build_regression_layers(learning=Learning.HeadsOnly)
         ssd301._init_weights(learning=Learning.HeadsOnly)
 
@@ -60,7 +61,8 @@ class SSDFactory:
     def create4TrainHeadsAndFeatures(self, attribute:str, path:Path=None):
         ssd301 = self._loadSSD()
         labels = L.labels(attribute)
-        ssd301.nlabels = len(labels)
+        # nlabels and +1 for implicit background class
+        ssd301.nlabels = len(labels)+1
         ssd301._build_additional_layers(learning=Learning.HeadsAndFeatures)
         ssd301._build_regression_layers(learning=Learning.HeadsAndFeatures)
         ssd301._init_weights(learning=Learning.HeadsAndFeatures)
