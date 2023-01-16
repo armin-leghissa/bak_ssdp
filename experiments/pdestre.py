@@ -33,7 +33,7 @@ def loadData(mode=M.Testing, split=0.7, attr=A.accessories, full=False):
     #transform = (None if full else SSDInfDataPreprocess(getlabels=attr, cutout=0.42))
     transform=TT.SSDTrainEvalDataPreprocess(
         getlabels=attr,
-        crop=TT.SSDCenterRandCrop(ymean=0.7, smean=315, ssigma=9)
+        crop=TT.SSDCenterRandCrop(ymean=0.8, smean=300, ssigma=0)
     )
 
     print("loading data...")

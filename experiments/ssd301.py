@@ -34,13 +34,12 @@ data5pp = C.Sequential(
     TT.SSDFloatImage(device=device('cuda')),
     TT.SSDTrainEvalDataPreprocess(
         getlabels=TT.LabelEncodeSimple(attribute=A.accessories),
-        crop=TT.SSDBottomRandCrop(smean=0.6),
+        crop=TT.SSDCenterRandCrop(ymean=0.7, smean=315, ssigma=9),
     ),
     TT.SSDTrainPP(),
 )
 
 detector = SSDDetector(optimized=True, modelfile=env.SSD301, network=N.SSD301())
-#detector = SSDDetector(optimized=True) # original, unified ssd300 for comparison
 data = FolderSet2(env.DATA_1TEST, transform=datapp)
 data5 = PDESTREVid(env.DATA_PDESTRE, transform=data5pp)
 
@@ -82,8 +81,8 @@ def run5(i):
 
 
 def main():
-    #run5(7)
-    view(88153)
+    run5(7)
+    #view(88153)
 
 
 if __name__=="__main__":

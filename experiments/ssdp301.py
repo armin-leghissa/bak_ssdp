@@ -25,7 +25,10 @@ nlabels = L.size(attrib)+1
 # special preprocessor for ssd data (supports tuple of tensors)
 datapp = C.Sequential(
     TT.SSDFloatImage(device=device('cuda')),
-    TT.SSDInfDataPreprocess(),
+    TT.SSDInfDataPreprocess(
+        getlabels=TT.LabelEncodeSimple(attribute=attrib),
+        crop=TT.SSDCenterRandCrop(ymean=0.8, smean=300, ssigma=0),
+    ),
     TT.SSDEvalPP(),
 )
 
