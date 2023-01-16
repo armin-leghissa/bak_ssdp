@@ -31,6 +31,15 @@ from torch.optim.adam import Adam
 from torchvision import transforms as T
 
 
+# Extractor with processors with (mostly) original parameters,
+# working best with original SSD300 detector of 80 classes.
+defaultExtractor = dict(
+    decode=D.BBoxDecode(defaultboxes.xywh(**config.SSD300_PDESTRE)),
+    filter=D.FilterNMS2(),
+    postprocess=D.PostProcess(topk=64, minprob=0.25)
+)
+
+
 class SSDDetector():
     """
     New nn.Module based detector (inference only) for SSD/SSDP.
@@ -40,7 +49,7 @@ class SSDDetector():
     def __init__(
             self,
             preprocess=T.Normalize(mean=C.NORM_MEAN, std=C.NORM_STD),
-            postprocess=None,
+            extractor=None,
             modelfile=env.SSD300,
             network=N.SSD300(),
             optimized=True
@@ -54,16 +63,20 @@ class SSDDetector():
 
         # create processor pipeline
         process = nn.Sequential()
-        if preprocess: process.append(preprocess)
-        process.append(network)
-        if postprocess is None:
-            process.append(D.BBoxDecode(defaultboxes.xywh(**config.SSD300_PDESTRE)))
-            process.append(D.FilterNMS2(iou_treshold=0.5))
-            process.append(D.PostProcess(topk=64, minprob=0.3))
-        else:
-            for p in postprocess:
-                process.append(p)
-        if postprocess: process.append(postprocess)
+        if preprocess: process.add_module('preporcess', preprocess)
+        process.add_module('network', network)
+
+        # extractor: none -> use default; not empty -> merge with default; empty -> no extractor
+        if extractor is None:
+            # extractor = CC.Sequential(*defaultExtractor.values())
+            # process.add_module('extractor', extractor)
+            for v in defaultExtractor.values(): process.append(v)
+        elif extractor:
+            de = defaultExtractor.copy()
+            de.update(extractor)
+            # extractor = CC.Sequential(*de.values())
+            # process.add_module('extractor', extractor)
+            for v in de.values(): process.append(v)
 
         # move to gpu, put to eval mode
         process.cuda()
@@ -88,7 +101,7 @@ class SSDDetector():
         Returns
         -------
         Tuple[torch.Tensor, torch.Tensor, torch.Tensor, Optional[torch.Tensor]]
-            predicted boxes, labels, scores [batchidx], depending on postprocessing.
+            predicted boxes, labels, scores [batchidx], depending on extractor.
         """
         with torch.no_grad():
             return self.process(x)

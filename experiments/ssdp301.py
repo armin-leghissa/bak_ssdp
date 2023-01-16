@@ -9,18 +9,24 @@ This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 import env
 
 from detectors.ssd import SSDDetector
-from data.pdestre import PDESTREImg, L
+from data.pdestre import PDESTREImg, M, L, A
 from modules import transforms as TT
 from modules import containers as C
 from modules import networks as N
+from modules import decoding as D
 from util.visual import plotBBoxes, plotBBoxesGT
 from util.timing import PTimer
 
 from torch import device
 
+# generic model variants
+variants=('10b4l5w', '12b5l5w')
+
 attrib = A.gender
 labels = L.labels(attrib)
 nlabels = L.size(attrib)+1
+variant = variants[0]
+model = env.getSSDPPath(A.name(attrib), variant)
 
 # special preprocessor for ssd data (supports tuple of tensors)
 datapp = C.Sequential(
@@ -32,10 +38,22 @@ datapp = C.Sequential(
     TT.SSDEvalPP(),
 )
 
-# ssdp detector for 'body' attribute, nlabels=4, including background label.
-#detector = SSDDetector(optimized=False, modelfile=env.SSDP301, network=N.SSD301(nlabels=4), postprocess=[] )
-detector = SSDDetector(optimized=False, modelfile=env.SSDP301u1, network=N.SSD301(nlabels=4))
-data = PDESTREImg(env.DATA_PDESTRE, transform=datapp)
+extractor = dict(
+    filter=D.FilterNMS2(iou_treshold=0.1, score_treshold=0.05, topk=400),
+    postprocess=D.PostProcess(topk=0, minprob=0.15)
+)
+
+# ssdp detector for analyzing
+#detector = SSDDetector(optimized=False, modelfile=env.SSDP301, network=N.SSD301(nlabels=4), extractor=[] )
+# ssdp detector for productive usage
+detector = SSDDetector(optimized=True, modelfile=model, network=N.SSD301(nlabels=nlabels), extractor=extractor)
+data = PDESTREImg(
+    env.DATA_PDESTRE,
+    transform=datapp,
+    size='1536',
+    mode=M.Testing,
+    split=0.8,
+)
 
 duration = PTimer()
 
@@ -78,6 +96,21 @@ def run(i):
 
 def main():
     run(88153)
+    run(2456)
+    run(11400)
+    run(1234)
+    run(2234)
+    run(3234)
+    run(4234)
+    run(5234)
+    # view(88153)
+    # view(2456)
+    # view(11400)
+    # view(1234)
+    # view(2234)
+    # view(3234)
+    # view(4234)
+    # view(5234)
     #analyze(88153)
     #view(88153)
 
