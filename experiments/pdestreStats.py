@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 
-from data.pdestre import L
+from data.pdestre import L, A
 from util.timing import Timer
 
 
@@ -46,7 +46,7 @@ def mkPct(labels):
     return mpct
 
 def pieCharts():
-    for attrib in L.attributes():
+    for attrib in A.names():
         series = getSeries(attrib)
         print()
         print(series)
@@ -66,7 +66,7 @@ def printWeights(name, weights):
     print()
 
 def barCharts():
-    for attrib in L.attributes():
+    for attrib in A.names():
         series = getSeries(attrib, normalize=False)
         seriesp = series/data.shape[0]
         seriesn = seriesp*100
@@ -114,7 +114,7 @@ def main():
         if attributes is None: attributes = classes
         else: attributes = np.concatenate((attributes, classes), axis=0)
     print(f"Extracting data took {duration}.")
-    data=pd.DataFrame(attributes, columns=L.attributes())
+    data=pd.DataFrame(attributes, columns=A.names())
     print(f"Creating dataframe took {duration}.")
     barCharts()
 

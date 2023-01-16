@@ -32,8 +32,12 @@ class A:
     """
     def index(attr:str):
         return A.__dict__[attr]
+    def names():
+        return tuple(x for x in A.__dict__.keys() if not x.startswith('_'))[4:]
+    def name(idx:int):
+        return A.names()[idx]
     def count():
-        return len(tuple(x for x in A.__dict__.keys() if not x.startswith('_'))[2:])
+        return len(A.names())
 
     gender=0
     age=1
@@ -52,13 +56,13 @@ class L:
     NOTE: This is just a subset of the original specification.
     See: http://p-destre.di.ubi.pt/download.html
     """
-    def attributes():
-        return tuple(x for x in L.__dict__.keys() if not x.startswith('_'))[3:]
     def sizes():
         return tuple(len(x) for x in L.__dict__.values() if isinstance(x, tuple))
     def labels(attr):
         if isinstance(attr, str): return L.__dict__[attr]
-        elif isinstance(attr, int): return L.labels(L.attributes()[attr])
+        elif isinstance(attr, int): return L.labels(A.name(attr))
+    def size(attr):
+        return len(L.labels(attr))
 
     gender=(
         'male',
@@ -167,9 +171,9 @@ class PDESTREI(Dataset):
 
         self.tracks = tuple(h5db['videos'].keys())
         self.accframes = h5db['accframes']
-        l = self.accframes[-1]
 
         # global permutation shared by train and test set
+        l = self.accframes[-1]
         if PDESTREI.PERMUTATION is None:
             PDESTREI.PERMUTATION = np.random.permutation(l)
 
