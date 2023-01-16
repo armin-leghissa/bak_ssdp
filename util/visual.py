@@ -128,7 +128,7 @@ def plotBBoxesGT(image, boxes, classes=None, confidences=None, labels=None):
     plotBBoxes(image, boxes, classes, confidences, labels)
 
 
-def plotValues(xs, *ys, xlab=None, ylab=None, title=None):
+def plotValues(xs, *ys, xlab=None, ylab=None, title=None, ylim=None):
     """
     Generic plot arbitrary number of graphs on one diagram.
 
@@ -144,6 +144,8 @@ def plotValues(xs, *ys, xlab=None, ylab=None, title=None):
         Label for y axis. The default is None.
     title : str, optional
         Main title. The default is None.
+    ylim : Tuple[int, int], optional
+        Limits for the y-axis. The default is None.
     """
     fig, ax = plot.subplots()
     xelems = len(xs)
@@ -155,6 +157,7 @@ def plotValues(xs, *ys, xlab=None, ylab=None, title=None):
     if xlab: ax.set_xlabel(xlab)
     if ylab: ax.set_ylabel(ylab)
     if title: ax.set_title(title)
+    if ylim: plot.ylim(*ylim)
     plot.legend()
     plot.grid()
     plot.show()

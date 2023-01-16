@@ -142,6 +142,10 @@ def trainTest(params=params[0]):
     tlosses = tlosses.numpy()
     elosses = elosses.numpy()
 
+    # final evaluation loss:
+    # calculate median of last 3 elosses to remove outliers:
+    eloss = np.median(elosses[-3:])
+
     n, = tlosses.shape
     xs = xs=np.array(tuple(range(n)))*50
     poly = np.polyfit(xs, tlosses, 10)
@@ -151,12 +155,13 @@ def trainTest(params=params[0]):
     p = trainer.parameters
     plotValues(
         xs,
-        (tlosses,f'train {nb}@{p.batchsize}'),
+        (tlosses,f'train {nb}@{p.batchsize:02d}'),
         (approx, 'approx'),
-        (elosses, f'eval loss={elosses[-1]:.2f}'),
+        (elosses, f'eval loss={eloss:.2f}'),
         xlab='batches',
         ylab='loss',
-        title=f'{p.attribute}_{p.snapshotname}: b={p.batchsize}, l={ff(p.learningrate)}, w={ff(p.weightdecay)}  ({trainer.duration})'
+        title=f'{p.attribute}_{p.snapshotname}: b={p.batchsize:02d}, l={ff(p.learningrate)}, w={ff(p.weightdecay)}  ({trainer.duration})',
+        ylim=(2,16)
     )
 
 def checkDatasets():
