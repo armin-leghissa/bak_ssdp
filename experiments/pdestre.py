@@ -11,7 +11,7 @@ import env
 from data import pdestre as D
 from data.pdestre import L, A, M
 from modules import transforms as TT
-from util.visual import plotBBoxes, plotImage
+from util.visual import plotBBoxesGT, plotImage
 from util.timing import PTimer, Precision as P
 
 
@@ -26,10 +26,8 @@ def loadData(mode=M.Testing, split=0.7, attr=A.accessories, full=False):
     Testing the train/test split of the hdf5 data set version.
     """
     global dset
-    global rel
     global fullimg
     global attrib
-    rel = True
     fullimg = full
     attrib = attr
     #transform = (None if full else SSDInfDataPreprocess(getlabels=attr, cutout=0.42))
@@ -61,7 +59,7 @@ def showBoxes(idx):
     f, b, c = dset[idx]
     if fullimg: c = c[:,attrib]
     print(f"Frame retrieval took {duration}.")
-    plotBBoxes(f, b, c, labels=L.labels(attrib), relative=rel)
+    plotBBoxesGT(f, b, c, labels=L.labels(attrib))
 
 def showAllBoxes(step=75):
     i = 0

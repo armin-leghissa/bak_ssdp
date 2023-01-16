@@ -13,11 +13,14 @@ from data.pdestre import PDESTREImg, L
 from modules import transforms as TT
 from modules import containers as C
 from modules import networks as N
-from util.visual import plotBBoxes
+from util.visual import plotBBoxes, plotBBoxesGT
 from util.timing import PTimer
 
 from torch import device
 
+attrib = A.gender
+labels = L.labels(attrib)
+nlabels = L.size(attrib)+1
 
 # special preprocessor for ssd data (supports tuple of tensors)
 datapp = C.Sequential(
@@ -41,8 +44,7 @@ def view(i):
     duration.begin()
     im, b, c = data[i]
     print(f"fetch image: {duration}")
-    # we cannot use the labels from detector, because it removes the background label.
-    plotBBoxes(im, boxes=b, classes=c, labels=L.body, relative=True)
+    plotBBoxesGT(im, boxes=b, classes=c, labels=labels)
 
 
 def analyze(i):
@@ -68,7 +70,7 @@ def run(i):
     print(f"fetch image: {duration}")
     boxes, classes, scores, bindex = detector.run(im)
     print(f"detections: {len(scores)}, {duration}")
-    plotBBoxes(im, boxes=boxes, classes=classes, confidences=scores, labels=detector.labels, relative=True)
+    plotBBoxes(im, boxes=boxes, classes=classes, confidences=scores, labels=detector.labels)
 
 
 def main():

@@ -15,7 +15,7 @@ from data.pdestre import PDESTREVid, L, A
 from modules import transforms as TT
 from modules import containers as C
 from modules import networks as N
-from util.visual import plotBBoxes
+from util.visual import plotBBoxes, plotBBoxesGT
 from util.timing import PTimer
 
 from torch import nn, device
@@ -54,7 +54,7 @@ def view(i):
     duration.begin()
     im, b, c = data5[i]
     print(f"fetch image: {duration}")
-    plotBBoxes(im, boxes=b, classes=c, labels=L.accessories, relative=True)
+    plotBBoxesGT(im, boxes=b, classes=c, labels=L.accessories)
 
 
 def run(i):
@@ -66,7 +66,7 @@ def run(i):
     print(f"fetch image: {duration}")
     boxes, classes, scores, bindex = detector.run(im)
     print(f"detections: {len(scores)}, {duration}")
-    plotBBoxes(im, boxes=boxes, classes=classes, confidences=scores, labels=detector.labels, relative=True)
+    plotBBoxes(im, boxes=boxes, classes=classes, confidences=scores, labels=detector.labels)
 
 
 def run5(i):
@@ -78,7 +78,7 @@ def run5(i):
     print(f"fetch image: {duration}")
     boxes, classes, scores, bindex = detector.run(im)
     print(f"detections: {len(scores)}, {duration}")
-    plotBBoxes(im, boxes=boxes, classes=classes, confidences=scores, labels=detector.labels, relative=True)
+    plotBBoxes(im, boxes=boxes, classes=classes, confidences=scores, labels=detector.labels)
 
 
 def main():

@@ -233,11 +233,11 @@ class PostProcess(nn.Module):
     """
     Final processing (filtering and format conversion) for poductive usage.
     """
-    def __init__(self, topk=0, minprob=0.35, xywh=False):
+    def __init__(self, imsize=300, topk=0, minprob=0.35):
         super().__init__()
         self.topk = topk
         self.minprob = minprob
-        self.xywh = xywh
+        self.imsize = imsize
 
     def forward(self, x:Tuple[t.Tensor, t.Tensor, t.Tensor, t.Tensor]):
         boxes, labels, scores, bidx = x
@@ -254,7 +254,8 @@ class PostProcess(nn.Module):
         scores = scores[mask]
         bidx = bidx[mask]
 
-        if self.xywh:
-            boxes[:,2:] -= boxes[:,:2]
+        # convert to xywh and make absolute
+        boxes[:,2:] -= boxes[:,:2]
+        boxes *= self.imsize
 
         return boxes, labels, scores, bidx

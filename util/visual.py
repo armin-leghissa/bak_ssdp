@@ -70,7 +70,7 @@ def plotBatch(images, titles=None):
     plot.show()
 
 
-def plotBBoxes(image, boxes, classes=None, confidences=None, labels=None, relative=False):
+def plotBBoxes(image, boxes, classes=None, confidences=None, labels=None):
     fig, ax = plot.subplots()
     image = ensureImage(image) # makes PIL-Image
     if boxes.device == torch.device('cpu'):
@@ -80,17 +80,8 @@ def plotBBoxes(image, boxes, classes=None, confidences=None, labels=None, relati
     if classes is not None: classes = classes.cpu()
     if confidences is not None: confidences  = confidences.cpu()
     ax.imshow(image)
-    if relative: isize = torch.tensor(image.size)
 
     for i, box in enumerate(boxes):
-        # ignore padding of input tensors
-        if classes is not None and classes[i] == 0: continue
-
-        if relative:
-            box[:2]*=isize
-            box[2:]*=isize
-
-        box[2:]-=box[:2] # from ltrb to xywh
         x,y,w,h = box.tolist()
         rect = patches.Rectangle(
             (x,y), w, h,
@@ -102,13 +93,12 @@ def plotBBoxes(image, boxes, classes=None, confidences=None, labels=None, relati
         ax.add_patch(rect)
 
         if classes is not None:
-            # align indices after backrounds have been filtered
-            klass = classes[i]-1
+            cl = classes[i]
             if confidences is not None:
                 conf = confidences[i]*100
-                label = f"{labels[klass]} {conf:.0f}%"
+                label = f"{labels[cl]} {conf:.0f}%"
             else:
-                label = f"{labels[klass]}"
+                label = f"{labels[cl]}"
             ax.text(
                 x+1, y-1, label,
                 va='bottom',
@@ -117,6 +107,25 @@ def plotBBoxes(image, boxes, classes=None, confidences=None, labels=None, relati
                 bbox=dict(facecolor='green', edgecolor="none", alpha=0.4, pad=1)
             )
     plot.show()
+
+
+def plotBBoxesGT(image, boxes, classes=None, confidences=None, labels=None):
+    if classes is not None:
+        # filter padded zero-information
+        m = (classes > 0)
+        classes = classes[m]
+        boxes = boxes[m]
+        if confidences is not None: confidences = confidences[m]
+        # align indices filtering
+        classes -= 1
+
+    # make boxes absolute and convert to xywh
+    dev = image.device
+    isize = torch.tensor(image.size()[2:], device=dev).flip(0)
+    boxes[:,2:] -= boxes[:,:2] # xywh
+    boxes[:,:2]*=isize
+    boxes[:,2:]*=isize
+    plotBBoxes(image, boxes, classes, confidences, labels)
 
 
 def plotValues(xs, *ys, xlab=None, ylab=None, title=None):
