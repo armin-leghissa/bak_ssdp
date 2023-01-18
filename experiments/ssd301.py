@@ -40,7 +40,7 @@ data5pp = C.Sequential(
 )
 
 detector = SSDDetector(optimized=True, modelfile=env.SSD301, network=N.SSD301())
-data = FolderSet2(env.DATA_1TEST, transform=datapp)
+data = FolderSet2(env.DATA_SSD300, transform=datapp)
 data5 = PDESTREVid(env.DATA_PDESTRE, transform=data5pp)
 
 duration = PTimer()

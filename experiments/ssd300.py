@@ -34,7 +34,7 @@ detector1 = SSDDetector(optimized=False)
 detector2 = SSDDetector(optimized=True)
 detector21 = SSDDetector(optimized=True, modelfile=env.SSD301, network=N.SSD301())
 
-data = FolderSet2(env.DATA_1TEST, transform=datapp)
+data = FolderSet2(env.DATA_SSD300, transform=datapp)
 
 
 def benchmarkDecoding(n=20, warmup=5):

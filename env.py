@@ -10,6 +10,7 @@ from pathlib import Path
 
 # base path: align according your environment
 BASE=Path().cwd()
+HOME=Path.home()
 MODELPATH=BASE/"models"
 
 # original SSD models
@@ -21,11 +22,14 @@ SSD301=MODELPATH/"nvidia_ssd_301.pt"
 SSDP301=MODELPATH/"ssdp301.pt"
 
 # data locations
-DLPATH=Path("/home/armin/Downloads")
-DATA_1TEST=DLPATH/"batch1"
-DATA_2TEST=DLPATH/"batch2"
+DATA=HOME/"Entwicklung/datasets"
+DATA_TRAFFIC=DATA/"TestTraffic"
+DATA_SSD300=DATA/"TestSSD300"
+DATA_PDESTRE=DATA/"P-DESTRE"
 
-DATA_PDESTRE=DLPATH/"P-DESTRE"
+# plot locations
+PLOT_BASE=HOME/"Nextcloud/uni/diplom/arbeit/gfx"
+PLOT_ATTR=PLOT_BASE/"attr"
 
 
 def getSSDPName(attribute:str, snapshot:str):
