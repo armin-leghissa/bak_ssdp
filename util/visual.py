@@ -128,7 +128,7 @@ def plotBBoxesGT(image, boxes, classes=None, confidences=None, labels=None):
     plotBBoxes(image, boxes, classes, confidences, labels)
 
 
-def plotValues(xs, *ys, xlab=None, ylab=None, title=None, ylim=None):
+def plotValues(xs, *ys, xlab=None, ylab=None, title=None, ylim=None, path=None):
     """
     Generic plot arbitrary number of graphs on one diagram.
 
@@ -160,6 +160,7 @@ def plotValues(xs, *ys, xlab=None, ylab=None, title=None, ylim=None):
     if ylim: plot.ylim(*ylim)
     plot.legend()
     plot.grid()
+    if path: plot.savefig(path)
     plot.show()
 
 

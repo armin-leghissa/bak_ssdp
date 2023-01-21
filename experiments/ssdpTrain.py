@@ -153,6 +153,7 @@ def trainTest(params=params[0]):
 
     nb = len(trainer.trainloader)
     p = trainer.parameters
+    name = f"{p.attribute}_{p.snapshotname}"
     plotValues(
         xs,
         (tlosses,f'train {nb}@{p.batchsize:02d}'),
@@ -160,8 +161,9 @@ def trainTest(params=params[0]):
         (elosses, f'eval loss={eloss:.2f}'),
         xlab='batches',
         ylab='loss',
-        title=f'{p.attribute}_{p.snapshotname}: b={p.batchsize:02d}, l={ff(p.learningrate)}, w={ff(p.weightdecay)}  ({trainer.duration})',
-        ylim=(2,16)
+        title=f'{name}: b={p.batchsize:02d}, l={ff(p.learningrate)}, w={ff(p.weightdecay)}  ({trainer.duration})',
+        ylim=(2,16),
+        path=env.PLOT_ATTR/f"{name}.png"
     )
 
 def checkDatasets():
