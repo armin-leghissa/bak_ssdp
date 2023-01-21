@@ -121,7 +121,7 @@ def plotBBoxesGT(image, boxes, classes=None, confidences=None, labels=None):
 
     # make boxes absolute and convert to xywh
     dev = image.device
-    isize = torch.tensor(image.size()[2:], device=dev).flip(0)
+    isize = torch.tensor(image.size()[1:], device=dev).flip(0)
     boxes[:,2:] -= boxes[:,:2] # xywh
     boxes[:,:2]*=isize
     boxes[:,2:]*=isize
