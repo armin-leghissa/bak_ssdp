@@ -148,7 +148,7 @@ def trainTest(params=params[0]):
 
     n, = tlosses.shape
     xs = xs=np.array(tuple(range(n)))*50
-    poly = np.polyfit(xs, tlosses, 10)
+    poly = np.polyfit(xs, tlosses, 5)
     approx = np.poly1d(poly)(xs)
 
     nb = len(trainer.trainloader)
@@ -156,13 +156,13 @@ def trainTest(params=params[0]):
     name = f"{p.attribute}_{p.snapshotname}"
     plotValues(
         xs,
-        (tlosses,f'train {nb}@{p.batchsize:02d}'),
-        (approx, 'approx'),
+        (tlosses,f'train {p.epochs}x{nb}@{p.batchsize:02d}'),
+        (approx, 'train approx.'),
         (elosses, f'eval loss={eloss:.2f}'),
         xlab='batches',
         ylab='loss',
         title=f'{name}: b={p.batchsize:02d}, l={ff(p.learningrate)}, w={ff(p.weightdecay)}  ({trainer.duration})',
-        ylim=(2,16),
+        ylim=(2,12),
         path=env.PLOT_ATTR/f"{name}.png"
     )
 
