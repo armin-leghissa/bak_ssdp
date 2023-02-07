@@ -16,9 +16,6 @@ from torch import nn, Tensor
 from torchvision import transforms as T
 from torchvision.transforms import functional as F
 
-# for debugging
-#from util.visual import plotBBoxesGT
-
 
 class RandomGaussianNoise(nn.Module):
     """
@@ -86,90 +83,6 @@ class SSDFloatImage(nn.Module):
         return f, b, c
 
 
-class _SSDCenterRandCrop(nn.Module):
-    """
-    Randomly crops a quadratic cutout around the center of the input image.
-    The size and the position of the crop area are normally distributed arond the defined start position.
-    The module tries up to imax times to catch any objects within the crop area.
-    """
-
-    def __init__(self, ymean:float=0.5, smean:int=400, ssigma:int=12):
-        """
-        Parameters
-        ----------
-        ymean : float, optional
-            Relative mean vertical center position of crop area. The default is 0.5.
-        smean : int, optional
-            Mean crop area size in px. The default is 400.
-        ssigma : int, optional
-            Standard deviation of crop area in px. The default is 12.
-        """
-        super().__init__()
-        # The factor of sigma for clamping the range of normal distribution.
-        self.alpha = 4
-        # Max number of trials in finding objects
-        self.trials = 200
-        self.ymean = ymean
-        self.smean = smean
-        self.ssigma = ssigma
-
-    def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
-        f, b, c = x
-        dev = f.device
-
-        wh = torch.tensor(f.shape[-2:], device=dev).flip(0)
-        s, p = torch.tensor(0), torch.tensor((0,0))
-        mask = torch.tensor(True)
-
-        smean = self.smean
-        ssigma = self.ssigma
-        alpha = float(self.alpha)
-
-        i = 0
-        while i < self.trials:
-            # calculate s(ize), of crop area, normally distributed around smean
-            s = torch.normal(mean=float(smean), std=float(ssigma), size=(1,), device=dev)
-            s = s.clamp(0, wh[1]).round().to(torch.int)[0]
-
-            # calculate p(osition) of crop area, normally distributed around pmean
-            pmin = torch.zeros(2, device=dev)
-            pmax = wh-s
-            pmean = pmax*torch.tensor((0.5, self.ymean), device=dev)
-            psigma = (pmax-pmean)/alpha
-            p = torch.normal(mean=pmean, std=psigma)
-            p = p.clamp(min=pmin, max=pmax).round().to(torch.int)
-
-            # drop box coordinates which center coords are outside of crop window.
-            center = b[:,:2]+(b[:,2:]-b[:,:2])/2
-            cmin = p/wh
-            cmax = cmin+s/wh
-            mask = (center > cmin) & (center < cmax)
-            mask = mask[:,0] & mask[:,1]
-
-            if mask.count_nonzero() > 0:
-                break
-            else:
-                i += 1
-                if i%10 == 0:
-                    smean += 10
-                    ssigma += 2
-                    alpha -= 0.125
-
-        # crop image, boxes and classes
-        f = F.crop(f, p[1], p[0], s, s)
-        b = b[mask]
-        c = c[mask]
-
-        # transform box coordinates
-        b *= torch.cat((wh, wh))
-        b -= torch.cat((p, p))
-        b /= s
-
-        # clip boxes overlapping the crop window to get valid coords within range [0..1].
-        b.clamp_(0., 1.)
-        return f, b, c
-
-
 class SSDCenterRandCrop(nn.Module):
     """
     Randomly crops a quadratic cutout around the center of the input image.
@@ -197,16 +110,11 @@ class SSDCenterRandCrop(nn.Module):
         dev = f.device
 
         wh = torch.tensor(f.shape[-2:], device=dev).flip(0)
-        s, p = torch.tensor(0), torch.tensor((0,0))
-        mask = torch.tensor(True)
-
-        # debugging
-        #crops=[]
+        s, p = torch.tensor(0, device=dev), torch.tensor((0,0), device=dev)
+        mask = torch.tensor(True, device=dev)
 
         ymeans=[0.8, 0.5, 0.2]
-        loops=3
-        i = 0
-        m = 0
+        loops, i, m = 3, 0, 0
         while m < len(ymeans)*loops:
             # calculate s(ize), of crop area, normally distributed around smean
             s = torch.normal(mean=float(self.smean), std=float(self.ssigma), size=(1,), device=dev)
@@ -219,10 +127,6 @@ class SSDCenterRandCrop(nn.Module):
             psigma = (pmax-pmean)/float(self.alpha)
             p = torch.normal(mean=pmean, std=psigma)
             p = p.clamp(min=pmin, max=pmax).round().to(torch.int)
-
-            # visualization of crop area
-            #crop = torch.cat((p/wh, (p+s)/wh), 0)
-            #crops.append(crop)
 
             # filter boxes where padded lt and rb are outside of crop window.
             factor=0.3
@@ -240,9 +144,6 @@ class SSDCenterRandCrop(nn.Module):
             else:
                 i += 1
                 if i % 15 == 0: m += 1
-
-        # visualize crop attempts
-        #plotBBoxesGT(f, torch.stack(crops, 0))
 
         # crop image, drop boxes and classes
         f = F.crop(f, p[1], p[0], s, s)
