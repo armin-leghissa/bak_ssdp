@@ -20,10 +20,11 @@ import numpy as np
 dtrain = PDESTREImg(
     env.DATA_PDESTRE,
     transform=TT.SSDTrainEvalDataPreprocess(
-        # ymean=0.7, smean=315, ssigma=9
-        crop=TT.SSDCenterRandCrop(ymean=0.8, smean=300, ssigma=0)
+        # smean=315, ssigma=5
+        # smean=375, ssigma=25
+        crop=TT.SSDCenterRandCrop(smean=325, ssigma=8)
     ),
-    size='1536',
+    size='1920',
     mode=M.Training,
     split=0.8,
     #split=0.4,
@@ -31,9 +32,9 @@ dtrain = PDESTREImg(
 dtest = PDESTREImg(
     env.DATA_PDESTRE,
     transform=TT.SSDTrainEvalDataPreprocess(
-        crop=TT.SSDCenterRandCrop(ymean=0.8, smean=300, ssigma=0)
+        crop=TT.SSDCenterRandCrop(smean=325, ssigma=8)
     ),
-    size='1536',
+    size='1920',
     mode=M.Testing,
     #split=0.8,
     split=0.985, # ~1.5k images, shuffled -> representative sample.

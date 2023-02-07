@@ -16,7 +16,6 @@ from util.timing import PTimer, Precision as P
 
 
 dset = None
-rel  = False
 fullimg = False
 attrib = 0
 
@@ -30,10 +29,9 @@ def loadData(mode=M.Testing, split=0.7, attr=A.accessories, full=False):
     global attrib
     fullimg = full
     attrib = attr
-    #transform = (None if full else SSDInfDataPreprocess(getlabels=attr, cutout=0.42))
     transform=TT.SSDTrainEvalDataPreprocess(
         getlabels=attr,
-        crop=TT.SSDCenterRandCrop(ymean=0.8, smean=300, ssigma=0)
+        crop=TT.SSDCenterRandCrop(smean=325, ssigma=8)
     )
 
     print("loading data...")
@@ -41,10 +39,10 @@ def loadData(mode=M.Testing, split=0.7, attr=A.accessories, full=False):
     #dset = D.PDESTREVid(
     dset = D.PDESTREImg(
         env.DATA_PDESTRE,
-        size='1536',
+        size='1920',
         mode=mode,
         split=split,
-        transform=transform
+        transform=(None if full else transform)
     )
     print(f"Loading data took {duration}.")
 
