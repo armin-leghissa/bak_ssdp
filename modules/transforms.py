@@ -76,11 +76,11 @@ class SSDFloatImage(nn.Module):
         self.convert = FloatImage(device, expand)
 
     def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
-        f, b, c = x
+        f, b, l = x
         f = self.convert(f)
         b = b.to(self.convert.device)
-        c = c.to(self.convert.device)
-        return f, b, c
+        l = l.to(self.convert.device)
+        return f, b, l
 
 
 class SSDCenterRandCrop(nn.Module):
@@ -106,7 +106,7 @@ class SSDCenterRandCrop(nn.Module):
         self.ssigma = ssigma
 
     def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
-        f, b, c = x
+        f, b, l = x
         dev = f.device
 
         wh = torch.tensor(f.shape[-2:], device=dev).flip(0)
@@ -145,10 +145,10 @@ class SSDCenterRandCrop(nn.Module):
                 i += 1
                 if i % 15 == 0: m += 1
 
-        # crop image, drop boxes and classes
+        # crop image, drop boxes and labels
         f = F.crop(f, p[1], p[0], s, s)
         b = b[mask]
-        c = c[mask]
+        l = l[mask]
 
         # transform box coordinates to match crop area
         b *= torch.cat((wh, wh))
@@ -157,7 +157,7 @@ class SSDCenterRandCrop(nn.Module):
 
         # clip boxes overlapping the crop window to get valid coords within range [0..1].
         b.clamp_(0., 1.)
-        return f, b, c
+        return f, b, l
 
 
 class SSDRandomMirror(nn.Module):
@@ -169,18 +169,18 @@ class SSDRandomMirror(nn.Module):
         self.p = p
 
     def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
-        frame, boxes, classes = x
+        frame, boxes, labels = x
         if bool(torch.rand(1)<self.p):
             # NOTE: because of too many views of views, this complicated way is necessary.
             shape = boxes.shape
             boxes = boxes.view(-1, 4)
             x1, x2 = boxes[:,0], boxes[:,2]
-            m = classes.view(-1) > 0
+            m = labels.view(-1) > 0
             # only flip valid boxes, omit dummies from padding
             x1[m], x2[m] = 1.0-x2[m], 1.0-x1[m]
             boxes = boxes.view(shape)
             frame = F.hflip(frame)
-        return frame, boxes, classes
+        return frame, boxes, labels
 
 
 class TargetPadding(nn.Module):
@@ -193,17 +193,17 @@ class TargetPadding(nn.Module):
         self.max_num = max_num
 
     def forward(self, x:Tuple[Tensor, Tensor]):
-        boxes, classes = x
+        boxes, labels = x
         num, b = boxes.size()
-        if classes.dim() == 2:
-            c=classes.size(-1)
-            cout = torch.zeros((self.max_num, c), dtype=classes.dtype, device=classes.device)
+        if labels.dim() == 2:
+            l = labels.size(-1)
+            lout = torch.zeros((self.max_num, l), dtype=labels.dtype, device=labels.device)
         else:
-            cout = torch.zeros(self.max_num, dtype=classes.dtype, device=classes.device)
+            lout = torch.zeros(self.max_num, dtype=labels.dtype, device=labels.device)
         bout = torch.zeros((self.max_num, b), dtype=boxes.dtype, device=boxes.device)
         bout[:num] = boxes[:num]
-        cout[:num] = classes[:num]
-        return bout, cout
+        lout[:num] = labels[:num]
+        return bout, lout
 
 
 class LabelEncodeSimple(nn.Module):
@@ -242,10 +242,10 @@ class SSDInfDataPreprocess(nn.Module):
         self.getlabels = (getlabels if isinstance(getlabels, nn.Module) else LabelEncodeSimple(getlabels))
 
     def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
-        frame, boxes, classes = self.crop(x)
+        frame, boxes, labels = self.crop(x)
         frame = self.resize(frame)
-        if self.getlabels is not None: classes = self.getlabels(classes)
-        return frame, boxes, classes
+        if self.getlabels is not None: labels = self.getlabels(labels)
+        return frame, boxes, labels
 
 
 class SSDTrainEvalDataPreprocess(nn.Module):
@@ -262,11 +262,11 @@ class SSDTrainEvalDataPreprocess(nn.Module):
         self.padding = TargetPadding()
 
     def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
-        frame, boxes, classes = self.crop(x)
+        frame, boxes, labels = self.crop(x)
         frame = self.resize(frame)
-        if self.getlabels is not None: classes = self.getlabels(classes)
-        boxes, classes = self.padding((boxes, classes))
-        return frame, boxes, classes
+        if self.getlabels is not None: labels = self.getlabels(labels)
+        boxes, labels = self.padding((boxes, labels))
+        return frame, boxes, labels
 
 
 class SSDEvalPP(nn.Module):
@@ -280,9 +280,9 @@ class SSDEvalPP(nn.Module):
         self.normalize=T.Normalize(mean=C.NORM_MEAN, std=C.NORM_STD)
 
     def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
-        frame, boxes, classes = self.convert(x)
+        frame, boxes, labels = self.convert(x)
         frame = self.normalize(frame)
-        return frame, boxes, classes
+        return frame, boxes, labels
 
 
 class SSDTrainPP(nn.Module):
@@ -301,8 +301,8 @@ class SSDTrainPP(nn.Module):
 
     def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
         x = self.convert(x)
-        frame, boxes, classes = self.mirror(x)
+        frame, boxes, labels = self.mirror(x)
         frame = self.jitter(frame)
         frame = self.noise(frame)
         frame = self.normalize(frame)
-        return frame, boxes, classes
+        return frame, boxes, labels

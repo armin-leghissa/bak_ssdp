@@ -29,17 +29,21 @@ class BBoxDecode(nn.Module):
 
     def forward(self, x:Tuple[t.Tensor, t.Tensor]):
         """
-        Decode box predictions from ssd and perform softmax on confidences.
+        Decode box predictions from ssd and perform softmax on scores.
+        Where following sizes are used:
+            B = batchsize
+            C = classes count
+            P = priors count
 
         Parameters
         ----------
         x : Tuple[t.Tensor, t.Tensor]
-            boxes and confidences, Nx4x8732, Nx81x8732, respectively.
+            boxes (log-transformed, ccwh, Bx4xP) and scores (BxCxP).
 
         Returns
         -------
         Tuple[t.Tensor, t.Tensor]
-            boxes (relative, ltrb) and scores [0,1], Nx4x8732, Nx81x8732, respectively.
+            boxes (normalized, ltrb, BxPx4) and confidences ([0,1], BxPxC).
         """
         boxes, scores = x
         boxes = boxes.permute(0, 2, 1)
@@ -57,7 +61,7 @@ class BBoxDecode(nn.Module):
         boxes[:, :, :2] -= 0.5*boxes[:, :, 2:] # lt
         boxes[:, :, 2:] += boxes[:, :, :2] # rb
 
-        # scores will now be probabilities
+        # scores will now be probabilities [0,1]
         return boxes, F.softmax(scores, dim=-1)
 
 
@@ -177,56 +181,60 @@ class FilterNMS2(nn.Module):
     def forward(self, x:Tuple[t.Tensor, t.Tensor]):
         """
         Performs NMS algorithm, class wise and in a batched manner.
+        Following format compoents are used:
+            B = batchsize
+            C = classes count
+            P = priors count
 
         Parameters
         ----------
         x : Tuple[t.Tensor, t.Tensor]
-            boxes (relative, ltrb) and scores [0,1], Nx4x8732, Nx81x8732, respectively.
+            boxes (normalized, ltrb) and confidences [0,1], BxPx4, BxPxC, respectively.
 
         Returns
         -------
         boxes : t.Tensor
-            Relative box coordinates, ltrb, Nx4.
+            Normalized box coordinates, ltrb, Nx4.
         labels : t.Tensor
             Class label indices, ignoring background, [0,C-2], N.
-        scores : t.Tensor
-            Scores [0,1] for the corresponding labeled boxes, N.
+        confs : t.Tensor
+            Confidences [0,1] for the corresponding labeled boxes, N.
         batchidx : t.Tensor
-            Batch index for the (box, label, score) triplet, N.
+            Batch index for the (box, label, conf) triplet, N.
         """
-        boxes, scores = x
-        # fetch I(magecount), B(oxescount), C(lassescount) (ignore background)
-        I, B = boxes.shape[:2]
-        C = (scores.shape[-1] - 1)
+        boxes, confs = x
+        # fetch B(atchsize), P(riorscount), C(lassescount) ignoring background
+        B, P = boxes.shape[:2]
+        C = (confs.shape[-1] - 1)
 
         # create indices for batched representation and flatten input tensors
-        indices = t.arange(I*C, dtype=t.int32, device=boxes.device).view(I,C)
-        indices = indices.unsqueeze(1).expand(-1, B, -1).reshape(-1)
+        indices = t.arange(B*C, dtype=t.int32, device=boxes.device).view(B,C)
+        indices = indices.unsqueeze(1).expand(-1, P, -1).reshape(-1)
         boxes = boxes.unsqueeze(2).expand(-1, -1, C, -1).reshape(-1, 4)
         # ignore the background score
-        scores = scores[:,:,1:].reshape(-1)
+        confs = confs[:,:,1:].reshape(-1)
 
         # score filtering
-        mask = scores > self.score_treshold
+        mask = confs > self.score_treshold
         boxes = boxes[mask]
-        scores = scores[mask]
+        confs = confs[mask]
         indices = indices[mask]
 
         # top-k filtering if applicable
         if len(boxes) > self.topk:
-            scores, idx = t.sort(scores, descending=True)
-            scores = scores[:self.topk]
+            confs, idx = t.sort(confs, descending=True)
+            confs = confs[:self.topk]
             boxes = boxes[idx][:self.topk]
             indices = indices[idx][:self.topk]
 
         # finally apply batched nms from torchvision
-        keep = O.batched_nms(boxes, scores, indices, self.iou_treshold)
+        keep = O.batched_nms(boxes, confs, indices, self.iou_treshold)
         boxes = boxes[keep]
-        scores = scores[keep]
+        confs = confs[keep]
         labels = indices[keep]
         batchidx = t.div(labels, C, rounding_mode='trunc')
         labels = labels % C
-        return boxes, labels, scores, batchidx
+        return boxes, labels, confs, batchidx
 
 
 class PostProcess(nn.Module):
@@ -240,22 +248,44 @@ class PostProcess(nn.Module):
         self.imsize = imsize
 
     def forward(self, x:Tuple[t.Tensor, t.Tensor, t.Tensor, t.Tensor]):
-        boxes, labels, scores, bidx = x
+        """
+        Following format compoents are used:
+            B = batchsize
+            C = classes count
+            P = priors count
+
+        Parameters
+        ----------
+        x : Tuple[t.Tensor, t.Tensor, t.Tensor, t.Tensor]
+            Boxes Nx4, labels N, confidences N and batch indices N.
+
+        Returns
+        -------
+        boxes : t.Tensor
+            Absolute box coordinates, xywh, Nx4.
+        labels : t.Tensor
+            Class label indices, ignoring background, [0,C-2], N.
+        confs : t.Tensor
+            Confidences [0,1] for the corresponding labeled boxes, N.
+        batchidx : t.Tensor
+            Batch index for the (box, label, conf) triplet, N.
+        """
+        boxes, labels, confs, bidx = x
         if self.topk > 0:
-            scores, order = scores.sort(dim=0)
-            scores = scores[-self.topk:]
+            confs, order = confs.sort(dim=0)
+            confs = confs[-self.topk:]
             boxes = boxes[order][-self.topk:]
             labels = labels[order][-self.topk:]
             bidx = bidx[order][-self.topk:]
 
-        mask = scores >= self.minprob
+        mask = confs >= self.minprob
         boxes = boxes[mask, :]
         labels = labels[mask]
-        scores = scores[mask]
+        confs = confs[mask]
         bidx = bidx[mask]
 
         # convert to xywh and make absolute
         boxes[:,2:] -= boxes[:,:2]
         boxes *= self.imsize
 
-        return boxes, labels, scores, bidx
+        return boxes, labels, confs, bidx

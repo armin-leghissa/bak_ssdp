@@ -192,9 +192,9 @@ class PDESTREI(Dataset):
         return len(self.permutation)
 
     def __getitem__(self, index):
-        f, b, c = self._fetchItem(self.permutation[index])
-        if self.transform: return self.transform((f, b, c))
-        else: return f, b, c
+        f, b, l = self._fetchItem(self.permutation[index])
+        if self.transform: return self.transform((f, b, l))
+        else: return f, b, l
 
     def _fetchItem(self, index):
         ti, tn, fi = self._frameInfo(index)

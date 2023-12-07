@@ -33,20 +33,20 @@ class SSDEncoding0(nn.Module):
         self.threshold = threshold
         self.v0, self.v1 = variances
 
-    def forward(self, boxes, classes):
+    def forward(self, boxes, labels):
         """
         Parameters
         ----------
         boxes : FloatTensor
             bounding boxes: BxMx4, ltrb, relative.
-        classes : ByteTensor
+        labels : ByteTensor
             class indices: BxM.
 
         Returns
         -------
         boxes : FloatTensor
             Bx4xP, ccwh, encoded.
-        classes : ByteTensor
+        labels : ByteTensor
             BxP.
         """
         # Batchsize, Maxsize (from padding) and Priors (count for one image)
@@ -56,7 +56,7 @@ class SSDEncoding0(nn.Module):
 
         # box_iou takes BMx4 tensors, returns BMxP tensors
         boxes = boxes.view(-1, 4)
-        classes = classes.flatten()
+        labels = labels.flatten()
         overlaps = O.box_iou(boxes, self.priors)
 
         # find max overlaps which has to happen separated by dimensions
@@ -64,7 +64,7 @@ class SSDEncoding0(nn.Module):
         maxPriorOverlap, iP = overlaps.max(2) # BxM
         maxTruthOverlap, iT = overlaps.max(1) # BxP
 
-        # align indices to B*P addressing and flatten
+        # align indices to BM and BP addressing and flatten
         sp = t.linspace(0, P*(B-1), B, dtype=t.int64, device=dev)
         st = t.linspace(0, M*(B-1), B, dtype=t.int64, device=dev)
         iP.permute(1,0).add_(sp)
@@ -75,7 +75,7 @@ class SSDEncoding0(nn.Module):
         iT = iT.flatten() # BP
 
         # ensure every gt matches with its prior of max overlap (excluding padded ones)
-        valid = (classes > 0)
+        valid = (labels > 0)
         maxPriorOverlap = maxPriorOverlap[valid]
         iP = iP[valid]
         idx = t.arange(0, B*M, dtype=t.int64, device=dev)[valid]
@@ -92,7 +92,7 @@ class SSDEncoding0(nn.Module):
         # filter IoU > threshold, copy ground truth
         mask = (maxTruthOverlap > self.threshold)
         iT = iT[mask]
-        lout[mask] = classes[iT]
+        lout[mask] = labels[iT]
         bout[mask, :] = boxes[iT, :]
 
         # convert boxes to ccwh format
@@ -130,20 +130,20 @@ class SSDEncoding1(nn.Module):
         self.threshold = threshold
         self.v0, self.v1 = variances
 
-    def forward(self, boxes, classes):
+    def forward(self, boxes, labels):
         """
         Parameters
         ----------
         boxes : FloatTensor
             bounding boxes: BxMx4, ltrb, relative.
-        classes : ByteTensor
+        labels : ByteTensor
             class indices: BxM.
 
         Returns
         -------
         boxes : FloatTensor
             Bx4xP, ccwh, encoded.
-        classes : ByteTensor
+        labels : ByteTensor
             BxP.
         """
         # Batchsize, Maxsize (from padding) and Priors (count for one image)
@@ -153,7 +153,7 @@ class SSDEncoding1(nn.Module):
 
         # box_iou takes BMx4 tensors, returns BMxP tensors
         boxes = boxes.view(-1, 4)
-        classes = classes.flatten()
+        labels = labels.flatten()
         overlaps = O.box_iou(boxes, self.priors)
 
         # find max overlaps which has to happen separated by dimensions
@@ -175,7 +175,7 @@ class SSDEncoding1(nn.Module):
         # filter IoU > threshold and set data from ground truth
         mask = (maxPriorOverlap > self.threshold) # BM
         iP = iP[mask]
-        lout[iP] = classes[mask]
+        lout[iP] = labels[mask]
         bout[iP,:] = boxes[mask,:]
 
         #convert boxes to ccwh format

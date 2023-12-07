@@ -113,18 +113,21 @@ class SSD300(nn.Module):
     def forward(self, x):
         """
         Pass image or batch through the ssd network.
+        Where following sizes are used:
+            B = batchsize
+            S = priors for specific feature map
 
         Parameters
         ----------
         x : torch.Tensor
-            image or batch of images Nx3x300x300.
+            image or batch of images Bx3x300x300.
 
         Returns
         -------
         locs : torch.Tensor
-            locations tensor, normalized relative coordinates, Nx4x8732.
-        confs : torch.Tensor
-            confidences tensor (coco), Nx81x8732.
+            locations tensor, normalized relative coordinates, Bx4x8732.
+        scores : torch.Tensor
+            confidences tensor (coco), Bx81x8732.
         """
         # Passing input through backbone and additional blocks, we get 6 outputs for:
         # Feature Map 38x38x4, 19x19x6, 10x10x6, 5x5x6, 3x3x4, 1x1x4
@@ -137,18 +140,18 @@ class SSD300(nn.Module):
         # pass 6 feature maps to layers location and confidence, respectively
         # so we get 12 outputs: 6 locations and 6 confidences
         locs=[]
-        confs=[]
+        scores=[]
         for i, (l, c) in enumerate(zip(self.loc, self.conf)):
             f = detection_feed[i]
             n = f.size(0)
-            # Shape the classifier to the view of bboxes: Nx4xS, Nx81xS
+            # Shape the classifier to the view of bboxes: Bx4xS, Bx81xS
             locs.append(l(f).reshape(n, 4, -1))
-            confs.append(c(f).reshape(n, self.label_num, -1))
+            scores.append(c(f).reshape(n, self.label_num, -1))
 
-        # SSD300 returns 2 tensors for locations and confidences: Nx4x8732, Nx81x8732
+        # SSD300 returns 2 tensors for locations and confidences: Bx4x8732, Bx81x8732
         locs  = torch.cat(locs, 2).contiguous()
-        confs = torch.cat(confs, 2).contiguous()
-        return locs, confs
+        scores = torch.cat(scores, 2).contiguous()
+        return locs, scores
 
 
 class SSD301(nn.Module):
@@ -224,31 +227,35 @@ class SSD301(nn.Module):
     def forward(self, x):
         """
         Pass image or batch through the ssd network.
+        Where following sizes are used:
+            B = batchsize
+            C = classes count
+            P = priors count
 
         Parameters
         ----------
         x : torch.Tensor
-            image or batch of images Nx3x300x300.
+            image or batch of images Bx3x300x300.
 
         Returns
         -------
         locs : torch.Tensor
-            locations tensor, normalized relative coordinates, Nx4x8732.
-        confs : torch.Tensor
-            confidences tensor (coco), Nx81x8732.
+            locations tensor, normalized relative coordinates, Bx4xP.
+        scores : torch.Tensor
+            scores tensor (coco), BxCxP.
         """
         locs=[]
-        confs=[]
+        scores=[]
 
         # successive pass through backbone and additional blocks: feature maps: 38x38x4, 19x19x6, 10x10x6, 5x5x6, 3x3x4, 1x1x4
         for fblock, loc, conf in zip(self.feature_blocks, self.loc, self.conf):
             x = fblock(x)
             n = x.size(0)
-            # pass through location and confidence layers produces: Nx4xS, Nx81xS
+            # pass through location and confidence layers produces: Bx4xS, Bx81xS
             locs.append(loc(x).reshape(n, 4, -1))
-            confs.append(conf(x).reshape(n, self.nlabels, -1))
+            scores.append(conf(x).reshape(n, self.nlabels, -1))
 
-        # SSD300 returns 2 tensors for locations and confidences: Nx4x8732, Nx81x8732
+        # SSD300 returns 2 tensors for locations and scoreses: Bx4x8732, Bx81x8732
         locs  = torch.cat(locs, 2).contiguous()
-        confs = torch.cat(confs, 2).contiguous()
-        return locs, confs
+        scores = torch.cat(scores, 2).contiguous()
+        return locs, scores
