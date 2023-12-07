@@ -33,7 +33,7 @@ datapp = C.Sequential(
     TT.SSDFloatImage(device=device('cuda')),
     TT.SSDInfDataPreprocess(
         getlabels=TT.LabelEncodeSimple(attribute=attrib),
-        crop=TT.SSDCenterRandCrop(ymean=0.8, smean=300, ssigma=0),
+        crop=TT.SSDCenterRandCrop(smean=325, ssigma=8),
     ),
     TT.SSDEvalPP(),
 )
@@ -50,9 +50,9 @@ detector = SSDDetector(optimized=True, modelfile=model, network=N.SSD301(nlabels
 data = PDESTREImg(
     env.DATA_PDESTRE,
     transform=datapp,
-    size='1536',
-    mode=M.Testing,
-    split=0.8,
+    size='1920',
+    mode=M.Complete,
+    #split=0.8,
 )
 
 duration = PTimer()
