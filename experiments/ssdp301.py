@@ -44,9 +44,9 @@ extractor = dict(
 )
 
 # ssdp detector for analyzing
-#detector = SSDDetector(optimized=False, modelfile=env.SSDP301, network=N.SSD301(nlabels=4), extractor=[] )
+#detector = SSDDetector(modelfile=env.SSDP301, network=N.SSD301(nlabels=4), extractor=[] )
 # ssdp detector for productive usage
-detector = SSDDetector(optimized=True, modelfile=model, network=N.SSD301(nlabels=nlabels), extractor=extractor)
+detector = SSDDetector(modelfile=model, network=N.SSD301(nlabels=nlabels), extractor=extractor)
 data = PDESTREImg(
     env.DATA_PDESTRE,
     transform=datapp,

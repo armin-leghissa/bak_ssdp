@@ -39,7 +39,7 @@ data5pp = C.Sequential(
     TT.SSDTrainPP(),
 )
 
-detector = SSDDetector(optimized=True, modelfile=env.SSD301, network=N.SSD301())
+detector = SSDDetector(modelfile=env.SSD301, network=N.SSD301())
 data = FolderSet2(env.DATA_SSD300, transform=datapp)
 data5 = PDESTREVid(env.DATA_PDESTRE, transform=data5pp)
 

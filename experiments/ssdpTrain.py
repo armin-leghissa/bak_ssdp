@@ -128,8 +128,7 @@ params = [
 trainer = SSDTrainer(
     basepath = env.SSDP301,
     trainset = dtrain,
-    testset = dtest,
-    optimize = True,
+    testset = dtest
 )
 
 def ff(num):

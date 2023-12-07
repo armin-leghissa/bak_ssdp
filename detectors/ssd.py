@@ -52,9 +52,9 @@ class SSDDetector():
             extractor=None,
             modelfile=env.SSD300,
             network=N.SSD300(),
-            optimized=True
+            optimized=(not C.DEBUG)
         ):
-        self.optimized=optimized
+        self.optimized = optimized
 
         # load model
         model = torch.load(modelfile)
@@ -125,7 +125,7 @@ Parameters = NTuple(
 
 
 class SSDTrainer:
-    def __init__(self, basepath, trainset, testset, optimize=True):
+    def __init__(self, basepath, trainset, testset, optimized=(not C.DEBUG)):
         self.factory  = SSDFactory()
         self.network  = None
         self.labels   = None
@@ -135,7 +135,7 @@ class SSDTrainer:
         self.basepath = basepath
         self.trainset = trainset
         self.testset  = testset
-        self.optimize = optimize
+        self.optimized = optimized
 
     def _init_network(self):
         p = self.parameters
@@ -164,7 +164,7 @@ class SSDTrainer:
         trainpipeline.cuda().train()
         evalpipeline.cuda().eval()
 
-        if self.optimize:
+        if self.optimized:
             self.trainpipeline = jit.script(trainpipeline)
             evalpipeline = jit.script(evalpipeline)
             self.evalpipeline = jit.optimize_for_inference(evalpipeline)
