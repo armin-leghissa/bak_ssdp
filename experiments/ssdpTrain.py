@@ -53,76 +53,105 @@ dtest = PDESTREImg(
 params = [
     Parameters(
         epochs = 1,
-        batchsize = 10,
-        learningrate = 4e-3,
+        batchsize = 8,
+        learningrate = 3e-3,
         weightdecay = 5e-4,
-        snapshotname = '10b4l5w',
         attribute = 'gender',
-        headsonly = False,
     ),
     Parameters(
         epochs = 1,
-        batchsize = 12,
-        learningrate = 5e-3,
+        batchsize = 10,
+        learningrate = 4e-3,
         weightdecay = 5e-4,
-        snapshotname = '12b5l5w',
         attribute = 'gender',
-        headsonly = False,
-    ),
-    Parameters(
-        epochs = 1,
-        batchsize = 10,
-        learningrate = 4e-3,
-        weightdecay = 5e-4,
-        snapshotname = '10b4l5w',
-        attribute = 'height',
-        headsonly = False,
     ),
     Parameters(
         epochs = 1,
         batchsize = 12,
         learningrate = 5e-3,
         weightdecay = 5e-4,
-        snapshotname = '12b5l5w',
-        attribute = 'height',
-        headsonly = False,
+        attribute = 'gender',
     ),
+    ########################################
     Parameters(
         epochs = 1,
-        batchsize = 10,
-        learningrate = 4e-3,
+        batchsize = 8,
+        learningrate = 3e-3,
         weightdecay = 5e-4,
-        snapshotname = '10b4l5w',
         attribute = 'body',
-        headsonly = False,
-    ),
-    Parameters(
-        epochs = 1,
-        batchsize = 12,
-        learningrate = 5e-3,
-        weightdecay = 5e-4,
-        snapshotname = '12b5l5w',
-        attribute = 'body',
-        headsonly = False,
     ),
     Parameters(
         epochs = 1,
         batchsize = 10,
         learningrate = 4e-3,
         weightdecay = 5e-4,
-        snapshotname = '10b4l5w',
-        attribute = 'ethnicity',
-        headsonly = False,
+        attribute = 'body',
     ),
     Parameters(
         epochs = 1,
         batchsize = 12,
         learningrate = 5e-3,
         weightdecay = 5e-4,
-        snapshotname = '12b5l5w',
+        attribute = 'body',
+    ),
+    ########################################
+    Parameters(
+        epochs = 1,
+        batchsize = 8,
+        learningrate = 3e-3,
+        weightdecay = 5e-4,
         attribute = 'ethnicity',
-        headsonly = False,
-    )
+    ),
+    Parameters(
+        epochs = 1,
+        batchsize = 10,
+        learningrate = 4e-3,
+        weightdecay = 5e-4,
+        attribute = 'ethnicity',
+    ),
+    Parameters(
+        epochs = 1,
+        batchsize = 12,
+        learningrate = 5e-3,
+        weightdecay = 5e-4,
+        attribute = 'ethnicity',
+    ),
+    #########################################
+    # Parameters(
+    #     epochs = 2,
+    #     batchsize = 10,
+    #     learningrate = 4e-3,
+    #     weightdecay = 5e-4,
+    #     attribute = 'accessories',
+    # ),
+    # Parameters(
+    #     epochs = 1,
+    #     batchsize = 10,
+    #     learningrate = 4e-3,
+    #     weightdecay = 5e-4,
+    #     attribute = 'action',
+    # ),
+    # Parameters(
+    #     epochs = 1,
+    #     batchsize = 10,
+    #     learningrate = 4e-3,
+    #     weightdecay = 5e-4,
+    #     attribute = 'glasses',
+    # ),
+    # Parameters(
+    #     epochs = 1,
+    #     batchsize = 10,
+    #     learningrate = 4e-3,
+    #     weightdecay = 5e-4,
+    #     attribute = 'haircolor',
+    # ),
+    # Parameters(
+    #     epochs = 1,
+    #     batchsize = 10,
+    #     learningrate = 4e-3,
+    #     weightdecay = 5e-4,
+    #     attribute = 'age',
+    # ),
 ]
 
 trainer = SSDTrainer(
@@ -153,7 +182,6 @@ def trainTest(params=params[0]):
 
     nb = len(trainer.trainloader)
     p = trainer.parameters
-    name = f"{p.attribute}_{p.snapshotname}"
     plotValues(
         xs,
         (tlosses,f'train {p.epochs}x{nb}@{p.batchsize:02d}'),
@@ -161,9 +189,9 @@ def trainTest(params=params[0]):
         (elosses, f'eval loss={eloss:.2f}'),
         xlab='batches',
         ylab='loss',
-        title=f'{name}: b={p.batchsize:02d}, l={ff(p.learningrate)}, w={ff(p.weightdecay)}  ({trainer.duration})',
+        title=f'{repr(p)}  ({trainer.duration})',
         ylim=(2,12),
-        path=env.PLOT_ATTR/f"{name}.png"
+        path=env.PLOT_ATTR/f"{p}.png"
     )
 
 def checkDatasets():

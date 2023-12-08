@@ -44,13 +44,13 @@ class SSDFactory:
         for param in module.parameters():
             param.requires_grad = False
 
-    def create4TrainHeadsOnly(self, attribute:str, path:Path=None):
+    def create4TrainHeads(self, attribute:str, path:Path=None):
         ssd301 = self._loadSSD()
         labels = L.labels(attribute)
         # nlabels and +1 for implicit background class
         ssd301.nlabels = len(labels)+1
-        ssd301._build_regression_layers(learning=Learning.HeadsOnly)
-        ssd301._init_weights(learning=Learning.HeadsOnly)
+        ssd301._build_regression_layers(learning=Learning.Heads)
+        ssd301._init_weights(learning=Learning.Heads)
 
         # freeze feature layers, which we don't want to train.
         self._freezeParams(ssd301.feature_blocks)
@@ -58,14 +58,14 @@ class SSDFactory:
         if path: self._saveSSD(ssd301, labels, path)
         return ssd301, labels
 
-    def create4TrainHeadsAndFeatures(self, attribute:str, path:Path=None):
+    def create4TrainFeatures(self, attribute:str, path:Path=None):
         ssd301 = self._loadSSD()
         labels = L.labels(attribute)
         # nlabels and +1 for implicit background class
         ssd301.nlabels = len(labels)+1
-        ssd301._build_additional_layers(learning=Learning.HeadsAndFeatures)
-        ssd301._build_regression_layers(learning=Learning.HeadsAndFeatures)
-        ssd301._init_weights(learning=Learning.HeadsAndFeatures)
+        ssd301._build_additional_layers(learning=Learning.Features)
+        ssd301._build_regression_layers(learning=Learning.Features)
+        ssd301._init_weights(learning=Learning.Features)
 
         # freeze backbone layers, which we don't want to train.
         self._freezeParams(ssd301.feature_blocks[0])

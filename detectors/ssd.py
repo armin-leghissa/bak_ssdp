@@ -21,8 +21,8 @@ from modules import loss as L
 from modules import containers as CC
 from util.timing import Timer
 
-from collections import namedtuple as NTuple
 #import os
+import numpy as np
 
 import torch
 from torch import nn, jit
@@ -107,21 +107,46 @@ class SSDDetector():
             return self.process(x)
 
 
-Parameters = NTuple(
-    typename='Parameters',
-    field_names=[
-        # hyperparameters
-        'epochs',
-        'batchsize',
-        'learningrate',
-        'weightdecay',
+class Parameters:
+    def __init__(self,
+            epochs,
+            batchsize,
+            learningrate,
+            weightdecay,
+            attribute,
+            tmode=N.Learning.Features
+        ):
+        # hyper parameters
+        self.epochs         = epochs
+        self.batchsize      = batchsize
+        self.learningrate   = learningrate
+        self.weightdecay    = weightdecay
 
-        # training parameters
-        'snapshotname',
-        'attribute',
-        'headsonly',
-    ]
-)
+        # network construction parameters
+        self.attribute      = attribute
+        self.tmode          = tmode
+
+    def __str__(self):
+        """
+        Creates string like: mode_attr_e1-b10-l4m3-w5m4.
+        This is used for creating names of models and plots.
+        """
+        l = Parameters.ff(self.learningrate)
+        w = Parameters.ff(self.weightdecay)
+        hyper = f"e{self.epochs}-b{self.batchsize:02d}-l{l}-w{w}"
+        return f"{self.tmode}_{self.attribute}_{hyper}"
+
+    def __repr__(self):
+        l = Parameters.ff(self.learningrate)
+        w = Parameters.ff(self.weightdecay)
+        m = repr(self.tmode)
+        return f"{m}, {self.attribute}, e={self.epochs}, b={self.batchsize}, l={l}, w={w}"
+
+    def ff(num):
+        n = np.format_float_scientific(num, exp_digits=1)
+        n = n.replace('.e-', 'm')
+        n = n.replace('e-', 'm')
+        return n
 
 
 class SSDTrainer:
@@ -139,10 +164,11 @@ class SSDTrainer:
 
     def _init_network(self):
         p = self.parameters
-        if p.headsonly:
-            self.network, self.labels = self.factory.create4TrainHeadsOnly(p.attribute)
-        else:
-            self.network, self.labels = self.factory.create4TrainHeadsAndFeatures(p.attribute)
+        match p.tmode:
+            case N.Learning.Heads:
+                self.network, self.labels = self.factory.create4TrainHeads(p.attribute)
+            case N.Learning.Features:
+                self.network, self.labels = self.factory.create4TrainFeatures(p.attribute)
 
     def _init_pipelines(self):
         # create pipelines
@@ -287,6 +313,6 @@ class SSDTrainer:
             'labels': self.labels
         }
         p = self.parameters
-        name = f"{self.basepath.stem}_{p.attribute}_{p.snapshotname}"
+        name = f"{self.basepath.stem}_{p}"
         modelpath = self.basepath.with_stem(name)
         torch.save(model, modelpath)

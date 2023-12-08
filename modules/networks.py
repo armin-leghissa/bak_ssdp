@@ -16,9 +16,16 @@ from enum import IntEnum, auto, unique
 
 @unique
 class Learning(IntEnum):
-    NoLearning = auto()
-    HeadsOnly = auto()
-    HeadsAndFeatures = auto()
+    NoLearning = 0
+    Heads = auto()
+    Features = auto()
+    #Complete = auto()
+
+    def __str__(self):
+        return self.name[0].lower()
+
+    def __repr__(self):
+        return self.name
 
 
 class ResNet(nn.Module):
@@ -177,9 +184,9 @@ class SSD301(nn.Module):
         backbone = self.feature_blocks[0]
         input_size = backbone.out_channels
 
-        if learning == Learning.HeadsAndFeatures:
+        if learning == Learning.Features:
             self.feature_blocks = nn.ModuleList((backbone,))
-        elif learning == Learning.HeadsOnly:
+        elif learning == Learning.Heads:
             return
 
         for i, (input_size, output_size, channels) in enumerate(zip(input_size[:-1], input_size[1:], [256, 256, 128, 128, 128])):
@@ -213,9 +220,9 @@ class SSD301(nn.Module):
             self.conf.append(nn.Conv2d(oc, np * self.nlabels, kernel_size=3, padding=1))
 
     def _init_weights(self, learning=Learning.NoLearning):
-        if learning == Learning.HeadsOnly:
+        if learning == Learning.Heads:
             layers = [*self.loc, *self.conf]
-        elif learning == Learning.HeadsAndFeatures:
+        elif learning == Learning.Features:
             # block 0 is the backbone and therefore excluded
             layers = [*self.feature_blocks[1:], *self.loc, *self.conf]
         else:
