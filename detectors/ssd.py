@@ -223,7 +223,7 @@ class SSDTrainer:
 
     def _test(self):
         data = iter(self.testloader)
-        loss = 0
+        loss = torch.tensor([], device="cuda")
         i = 0
         duration = Timer(millis=False)
 
@@ -231,19 +231,21 @@ class SSDTrainer:
             try:
                 i += 1
                 fbc = next(data)
-                loss += self.evalpipeline(fbc)
+                loss = torch.cat((loss, self.evalpipeline(fbc).unsqueeze(0)))
             except StopIteration as si:
                 # make iteration stop visible if not due to regular end
                 if si.args: print(f"\tEnded test run: {si}")
                 break
 
-        return (loss/i).cpu(), duration
+        return loss.median().cpu(), duration
 
     def _train_epoch(self, iteration):
         duration = Timer(millis=False)
         tlosses = []
         elosses = []
-        data = iter(self.trainloader)
+        epoints = []
+        data    = iter(self.trainloader)
+        batches = len(self.trainloader)
 
         # iterations for train and evaluation loss
         nt = 50 #10*(32/self.parameters.batchsize)
@@ -258,16 +260,18 @@ class SSDTrainer:
                 self.optimizer.step()
 
                 # only print status all nt batches
-                if iteration % nt == 0:
+                it = iteration+1
+                if (it % nt == 0) or (it == batches):
                     tl = loss.detach().cpu()
-                    print(f"\tBatch {iteration:>6}:\tduration: {duration}, tloss: {tl.item():.02f}")
+                    print(f"\tBatch {it:>6}:\tduration: {duration}, tloss: {tl.item():.02f}")
                     tlosses.append(tl)
 
                 # only test all ne batches to shorten training time
-                if iteration % ne == 0:
+                if (it % ne == 0) or (it == batches) or (it == 1):
                     el, ed = self._test()
                     print(f"\t\t\t\t\tduration: {ed}, eloss: {el.item():.02f}")
                     elosses.append(el)
+                    epoints.append(iteration)
 
                 iteration += 1
 
@@ -276,7 +280,7 @@ class SSDTrainer:
                 if si.args: print(f"\tEnded epoch: {si}")
                 break
 
-        return tlosses, elosses, iteration
+        return tlosses, elosses, epoints, iteration
 
     def train(self, parameters:Parameters):
         self.parameters = p = parameters
@@ -288,6 +292,7 @@ class SSDTrainer:
         iteration = 0
         tlosses = []
         elosses = []
+        epoints = []
         duration = Timer(millis=False)
         duration_complete = Timer(millis=False)
 
@@ -298,14 +303,15 @@ class SSDTrainer:
 
         for epoch in range(0, p.epochs):
             duration.begin()
-            tl, el, iteration = self._train_epoch(iteration)
+            tl, el, ep, iteration = self._train_epoch(iteration)
             print(f"Epoch {epoch:>6}: duration: {duration}, loss: {tl[-1]:.02f}")
             tlosses.extend(tl)
             elosses.extend(el)
+            epoints.extend(ep)
 
         self.duration = str(duration_complete)
         self.save()
-        return torch.tensor(tlosses), torch.tensor(elosses)
+        return torch.tensor(tlosses), torch.tensor(elosses), torch.tensor(epoints)
 
     def save(self):
         model = {

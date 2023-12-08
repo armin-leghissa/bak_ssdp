@@ -14,6 +14,12 @@ import numpy as np
 from torchvision import transforms as T
 from matplotlib import pyplot as plot
 from matplotlib import patches
+from matplotlib import rcParams as rc
+
+
+# define matplotlib defaults
+rc['savefig.bbox']='tight'
+rc['savefig.pad_inches']=0.0
 
 
 tensor2Img = T.ToPILImage()
@@ -148,17 +154,19 @@ def plotValues(xs, *ys, xlab=None, ylab=None, title=None, ylim=None, path=None):
         Limits for the y-axis. The default is None.
     """
     fig, ax = plot.subplots()
-    xelems = len(xs)
     for y, l in ys:
-        yelems = len(y)
-        if xelems != yelems: xs4y = np.array(tuple(range(yelems))) * xs[1] * round(xelems/yelems)
-        else: xs4y = xs
-        plot.plot(xs4y, y, label=l)
+        # handle format (array, label)
+        if isinstance(y, np.ndarray):
+            plot.plot(xs, y, label=l)
+        # handle format ((array, array), label)
+        elif isinstance(y, tuple):
+            yxs, yys = y
+            plot.plot(yxs, yys, label=l)
     if xlab: ax.set_xlabel(xlab)
     if ylab: ax.set_ylabel(ylab)
     if title: ax.set_title(title)
     if ylim: plot.ylim(*ylim)
-    plot.legend()
+    plot.legend(loc='upper right')
     plot.grid()
     if path: plot.savefig(path)
     plot.show()

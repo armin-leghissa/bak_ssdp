@@ -167,9 +167,10 @@ def ff(num):
     return n
 
 def trainTest(params=params[0]):
-    tlosses, elosses = trainer.train(params)
+    tlosses, elosses, epoints = trainer.train(params)
     tlosses = tlosses.numpy()
     elosses = elosses.numpy()
+    epoints = epoints.numpy()
 
     # final evaluation loss:
     # calculate median of last 3 elosses to remove outliers:
@@ -186,12 +187,12 @@ def trainTest(params=params[0]):
         xs,
         (tlosses,f'train {p.epochs}x{nb}@{p.batchsize:02d}'),
         (approx, 'train approx.'),
-        (elosses, f'eval loss={eloss:.2f}'),
+        ((epoints, elosses), f'eval loss={eloss:.2f}'),
         xlab='batches',
         ylab='loss',
         title=f'{repr(p)}  ({trainer.duration})',
         ylim=(2,12),
-        path=env.PLOT_ATTR/f"{p}.png"
+        path=env.PLOT_ATTR/f"{p}.pdf"
     )
 
 def checkDatasets():
