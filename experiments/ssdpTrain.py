@@ -26,8 +26,8 @@ dtrain = PDESTREImg(
     ),
     size='1920',
     mode=M.Training,
+    #split=0.08,
     split=0.8,
-    #split=0.4,
 )
 dtest = PDESTREImg(
     env.DATA_PDESTRE,
@@ -36,7 +36,7 @@ dtest = PDESTREImg(
     ),
     size='1920',
     mode=M.Testing,
-    #split=0.8,
+    #split=0.99,
     split=0.985, # ~1.5k images, shuffled -> representative sample.
 )
 
@@ -155,38 +155,24 @@ params = [
 ]
 
 trainer = SSDTrainer(
-    basepath = env.SSDP301,
-    trainset = dtrain,
-    testset = dtest
+    basepath    = env.SSDP301,
+    trainset    = dtrain,
+    testset     = dtest,
+    #granularity = (20, 100),
 )
 
-def ff(num):
-    n = np.format_float_scientific(num, exp_digits=1)
-    n = n.replace('.e-', 'm')
-    n = n.replace('e-', 'm')
-    return n
-
 def trainTest(params=params[0]):
-    tlosses, elosses, epoints = trainer.train(params)
-    tlosses = tlosses.numpy()
-    elosses = elosses.numpy()
-    epoints = epoints.numpy()
+    xs, tlosses, tapprox, epoints, elosses = trainer.train(params)
 
-    # final evaluation loss:
-    # calculate median of last 3 elosses to remove outliers:
-    eloss = np.median(elosses[-3:])
-
-    n, = tlosses.shape
-    xs = xs=np.array(tuple(range(n)))*50
-    poly = np.polyfit(xs, tlosses, 5)
-    approx = np.poly1d(poly)(xs)
-
+    # final evaluation loss: min of last 3 elosses to remove outliers:
+    eloss = np.min(elosses[-3:])
     nb = len(trainer.trainloader)
     p = trainer.parameters
+
     plotValues(
         xs,
         (tlosses,f'train {p.epochs}x{nb}@{p.batchsize:02d}'),
-        (approx, 'train approx.'),
+        (tapprox, 'train approx.'),
         ((epoints, elosses), f'eval loss={eloss:.2f}'),
         xlab='batches',
         ylab='loss',

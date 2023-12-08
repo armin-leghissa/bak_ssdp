@@ -150,17 +150,18 @@ class Parameters:
 
 
 class SSDTrainer:
-    def __init__(self, basepath, trainset, testset, optimized=(not C.DEBUG)):
-        self.factory  = SSDFactory()
-        self.network  = None
-        self.labels   = None
-        self.parameters:Parameters = None
-        self.duration = "00:00"
+    def __init__(self, basepath, trainset, testset, granularity=(50, 500), optimized=(not C.DEBUG)):
+        self.factory        = SSDFactory()
+        self.network        = None
+        self.labels         = None
+        self.parameters     = None
+        self.duration       = "00:00"
 
-        self.basepath = basepath
-        self.trainset = trainset
-        self.testset  = testset
-        self.optimized = optimized
+        self.basepath       = basepath
+        self.trainset       = trainset
+        self.testset        = testset
+        self.granularity    = granularity
+        self.optimized      = optimized
 
     def _init_network(self):
         p = self.parameters
@@ -248,8 +249,8 @@ class SSDTrainer:
         batches = len(self.trainloader)
 
         # iterations for train and evaluation loss
-        nt = 50 #10*(32/self.parameters.batchsize)
-        ne = 500
+        #10*(32/self.parameters.batchsize)
+        nt, ne = self.granularity
 
         while True:
             try:
@@ -309,9 +310,22 @@ class SSDTrainer:
             elosses.extend(el)
             epoints.extend(ep)
 
+        # finalize and save
         self.duration = str(duration_complete)
         self.save()
-        return torch.tensor(tlosses), torch.tensor(elosses), torch.tensor(epoints)
+
+        # finally construct plot data
+        tlosses = torch.tensor(tlosses).numpy()
+        elosses = torch.tensor(elosses).numpy()
+        epoints = torch.tensor(epoints).numpy()
+
+        # construct an approximation graph for training losses
+        n, = tlosses.shape
+        xs = np.array(tuple(range(n)))*self.granularity[0]
+        xs[-1] = epoints[-1]
+        poly = np.polyfit(xs, tlosses, 5)
+        tapprox = np.poly1d(poly)(xs)
+        return xs, tlosses, tapprox, epoints, elosses
 
     def save(self):
         model = {
