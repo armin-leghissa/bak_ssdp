@@ -58,20 +58,20 @@ params = [
         weightdecay = 5e-4,
         attribute = 'gender',
     ),
-    Parameters(
-        epochs = 1,
-        batchsize = 10,
-        learningrate = 4e-3,
-        weightdecay = 5e-4,
-        attribute = 'gender',
-    ),
-    Parameters(
-        epochs = 1,
-        batchsize = 12,
-        learningrate = 5e-3,
-        weightdecay = 5e-4,
-        attribute = 'gender',
-    ),
+    # Parameters(
+    #     epochs = 1,
+    #     batchsize = 10,
+    #     learningrate = 4e-3,
+    #     weightdecay = 5e-4,
+    #     attribute = 'gender',
+    # ),
+    # Parameters(
+    #     epochs = 1,
+    #     batchsize = 12,
+    #     learningrate = 5e-3,
+    #     weightdecay = 5e-4,
+    #     attribute = 'gender',
+    # ),
     ########################################
     Parameters(
         epochs = 1,
@@ -80,20 +80,20 @@ params = [
         weightdecay = 5e-4,
         attribute = 'body',
     ),
-    Parameters(
-        epochs = 1,
-        batchsize = 10,
-        learningrate = 4e-3,
-        weightdecay = 5e-4,
-        attribute = 'body',
-    ),
-    Parameters(
-        epochs = 1,
-        batchsize = 12,
-        learningrate = 5e-3,
-        weightdecay = 5e-4,
-        attribute = 'body',
-    ),
+    # Parameters(
+    #     epochs = 1,
+    #     batchsize = 10,
+    #     learningrate = 4e-3,
+    #     weightdecay = 5e-4,
+    #     attribute = 'body',
+    # ),
+    # Parameters(
+    #     epochs = 1,
+    #     batchsize = 12,
+    #     learningrate = 5e-3,
+    #     weightdecay = 5e-4,
+    #     attribute = 'body',
+    # ),
     ########################################
     Parameters(
         epochs = 1,
@@ -102,20 +102,20 @@ params = [
         weightdecay = 5e-4,
         attribute = 'ethnicity',
     ),
-    Parameters(
-        epochs = 1,
-        batchsize = 10,
-        learningrate = 4e-3,
-        weightdecay = 5e-4,
-        attribute = 'ethnicity',
-    ),
-    Parameters(
-        epochs = 1,
-        batchsize = 12,
-        learningrate = 5e-3,
-        weightdecay = 5e-4,
-        attribute = 'ethnicity',
-    ),
+    # Parameters(
+    #     epochs = 1,
+    #     batchsize = 10,
+    #     learningrate = 4e-3,
+    #     weightdecay = 5e-4,
+    #     attribute = 'ethnicity',
+    # ),
+    # Parameters(
+    #     epochs = 1,
+    #     batchsize = 12,
+    #     learningrate = 5e-3,
+    #     weightdecay = 5e-4,
+    #     attribute = 'ethnicity',
+    # ),
     #########################################
     # Parameters(
     #     epochs = 2,

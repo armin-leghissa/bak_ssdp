@@ -81,7 +81,11 @@ def run5(i):
 
 
 def main():
-    run5(7)
+    # test on pdestre dataset:
+    #run5(100)
+
+    # test on a simple dataset with many object types
+    run(3)
     #view(88153)
 
 
