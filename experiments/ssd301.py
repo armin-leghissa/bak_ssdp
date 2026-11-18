@@ -11,7 +11,7 @@ import env
 
 from detectors.ssd import SSDDetector
 from data.simple import FolderSet2
-from data.pdestre import PDESTREVid, L, A
+from data.pdestre import PDESTREImg, L, A
 from modules import transforms as TT
 from modules import containers as C
 from modules import networks as N
@@ -34,14 +34,14 @@ data5pp = C.Sequential(
     TT.SSDFloatImage(device=device('cuda')),
     TT.SSDTrainEvalDataPreprocess(
         getlabels=TT.LabelEncodeSimple(attribute=A.accessories),
-        crop=TT.SSDCenterRandCrop(ymean=0.7, smean=315, ssigma=9),
+        crop=TT.SSDCenterRandCrop(smean=315, ssigma=9),
     ),
     TT.SSDTrainPP(),
 )
 
 detector = SSDDetector(modelfile=env.SSD301, network=N.SSD301())
 data = FolderSet2(env.DATA_SSD300, transform=datapp)
-data5 = PDESTREVid(env.DATA_PDESTRE, transform=data5pp)
+data5 = PDESTREImg(env.DATA_PDESTRE, transform=data5pp)
 
 duration = PTimer()
 

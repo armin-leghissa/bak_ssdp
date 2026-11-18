@@ -17,11 +17,7 @@ from bisect import bisect_right as bright
 
 import torch as t
 from torch.utils.data import Dataset
-from torchvision import io, set_video_backend
-
-
-# we want to utilize ffmpeg backend.
-set_video_backend('video_reader')
+from torchvision import io
 
 
 class A:
@@ -149,6 +145,67 @@ class M:
     Complete=2
 
 
+class HDF5Wrapper:
+    """
+    Picklable, lazily opened read-only HDF5 file.
+
+    Since Python 3.14 the default multiprocessing start method on Linux is
+    'forkserver', so datasets get pickled when DataLoader workers are started.
+    h5py objects cannot be pickled, so only the file path is pickled and each
+    process opens its own file handle on first access.
+    Attribute and item access is forwarded to the underlying h5py.File.
+    """
+
+    def __init__(self, filepath):
+        """
+        Parameters
+        ----------
+        filepath : str or Path
+            Path to the HDF5 file. It is not opened until first access.
+        """
+        self.filepath = filepath
+        self._file = None
+
+    @property
+    def file(self):
+        """
+        Underlying file, opened read-only on first access.
+
+        Returns
+        -------
+        h5py.File
+            File handle owned by the current process.
+        """
+        if self._file is None:
+            self._file = h5py.File(self.filepath, "r")
+        return self._file
+
+    def __getattr__(self, name):
+        """
+        Forward attribute access to the underlying h5py.File.
+        """
+        return getattr(self.file, name)
+
+    def __getitem__(self, key):
+        """
+        Forward item access to the underlying h5py.File, e.g. h5db['videos'].
+        """
+        return self.file[key]
+
+    def __getstate__(self):
+        """
+        Pickle the file path only, the file handle is not picklable.
+        """
+        return {'filepath': self.filepath}
+
+    def __setstate__(self, state):
+        """
+        Restore from pickled state; the file is reopened lazily.
+        """
+        self.filepath = state['filepath']
+        self._file = None
+
+
 class PDESTREI(Dataset):
     """
     Interface for PDESTRE datasets.
@@ -164,13 +221,13 @@ class PDESTREI(Dataset):
         self.rootdir = root = Path(rootdir)
         self.video = root/data
         self.annot = root/'annotation.hdf5'
-        self.transform = (t.jit.script(transform) if transform else None)
-        self.h5db = h5db = h5py.File(self.annot, "r")
+        self.transform = transform
+        self.h5db = h5db = HDF5Wrapper(self.annot)
         self.mode = mode
         self.split = split
 
         self.tracks = tuple(h5db['videos'].keys())
-        self.accframes = h5db['accframes']
+        self.accframes = h5db['accframes'][:]
 
         # global permutation shared by train and test set
         l = self.accframes[-1]
@@ -263,7 +320,7 @@ class PDESTREImg(PDESTREI):
     PDESTRE dataset for images.
     """
 
-    def __init__(self, rootdir, size='1280', mode=M.Complete, split=0.8, transform=None):
+    def __init__(self, rootdir, size='1920', mode=M.Complete, split=0.8, transform=None):
         super().__init__(
             rootdir,
             data=f"images/{size}",
