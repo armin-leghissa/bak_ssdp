@@ -53,7 +53,7 @@ class L:
     See: http://p-destre.di.ubi.pt/download.html
     """
     def sizes():
-        return tuple(len(x) for x in L.__dict__.values() if isinstance(x, tuple))
+        return tuple(len(v) for k, v in L.__dict__.items() if not k.startswith('_') and isinstance(v, tuple))
     def labels(attr):
         if isinstance(attr, str): return L.__dict__[attr]
         elif isinstance(attr, int): return L.labels(A.name(attr))

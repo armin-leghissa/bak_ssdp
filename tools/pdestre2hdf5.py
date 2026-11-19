@@ -7,7 +7,6 @@ This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 """
 
 import env
-from data.pdestre import L, A
 
 import csv
 import h5py
@@ -21,6 +20,129 @@ annotations = env.DATA_PDESTRE/'annotation'
 videos      = env.DATA_PDESTRE/'videos/original'
 hdf5        = env.DATA_PDESTRE/'annotation.hdf5'
 
+
+class A:
+    """
+    A(ttributes) encoding of the P-DESTRE dataset, as in data.pdestre.A.
+    NOTE: This is just a subset of the original specification.
+    See: http://p-destre.di.ubi.pt/download.html
+    """
+    def index(attr:str):
+        return A.__dict__[attr]
+    def names():
+        return tuple(x for x in A.__dict__.keys() if not x.startswith('_'))[4:]
+    def name(idx:int):
+        return A.names()[idx]
+    def count():
+        return len(A.names())
+
+    gender=0
+    age=1
+    height=2
+    body=3
+    ethnicity=4
+    haircolor=5
+    glasses=6
+    accessories=7
+    action=8
+
+class L:
+    """
+    L(abels) of the corresponding attributes of the P-DESTRE dataset, complete.
+    In contrast to data.pdestre.L, this contains all labels of the original csv annotations,
+    in their original order, including the labels with zero count.
+    The conversion needs the complete label sets to find and remove the labels with zero count,
+    which results in the reduced labels of data.pdestre.L.
+    NOTE: This is just a subset of the original specification.
+    See: http://p-destre.di.ubi.pt/download.html
+    """
+    def sizes():
+        return tuple(len(v) for k, v in L.__dict__.items() if not k.startswith('_') and isinstance(v, tuple))
+    def labels(attr):
+        if isinstance(attr, str): return L.__dict__[attr]
+        elif isinstance(attr, int): return L.labels(A.name(attr))
+    def size(attr):
+        return len(L.labels(attr))
+
+    gender=(
+        'male',
+        'female',
+        'unknown',
+    )
+    age=(
+        '0-11',
+        '12-17',
+        '18-24',
+        '25-34',
+        '35-44',
+        '45-54',
+        '55-64',
+        '>65',
+        'unknown',
+    )
+    height=(
+        'child',
+        'short',
+        'medium',
+        'tall',
+        'unknown',
+    )
+    body=(
+        'thin',
+        'medium',
+        'fat',
+        'unknown',
+    )
+    ethnicity=(
+        'white',
+        'black',
+        'asian',
+        'indian',
+        'unknown',
+    )
+    haircolor=(
+        'black',
+        'brown',
+        'blond',
+        'red',
+        'gray',
+        'occluded',
+        'unknown',
+    )
+    glasses=(
+        'optical',
+        'sun',
+        'none',
+        'unknown',
+    )
+    accessories=(
+        'bag',
+        'backpack',
+        'trolley bag',
+        'umbrella',
+        'sport bag',
+        'market bag',
+        'nothing',
+        'unknown',
+    )
+    action=(
+        'walking',
+        'running',
+        'standing',
+        'sitting',
+        'cycling',
+        'exercising',
+        'petting',
+        'telephoning',
+        'leaving bag',
+        'falling',
+        'fighting',
+        'dating',
+        'offending',
+        'trading',
+    )
+
+
 csizes = np.array(L.sizes(), dtype=np.uint8)
 
 
@@ -31,10 +153,11 @@ class F:
     NOTE: This is just a subset of the original specification.
     See: http://p-destre.di.ubi.pt/download.html
     """
+    # NOTE: dunder entries are skipped, since Python 3.13 a class has e.g. __firstlineno__ (int).
     def attributes():
-        return tuple(x for x in F.__dict__.values() if isinstance(x, int))[5:]
+        return tuple(v for k, v in F.__dict__.items() if not k.startswith('_') and isinstance(v, int))[5:]
     def coords():
-        return tuple(x for x in F.__dict__.values() if isinstance(x, int))[1:5]
+        return tuple(v for k, v in F.__dict__.items() if not k.startswith('_') and isinstance(v, int))[1:5]
 
     frame=0
     x, y, w, h = 2, 3, 4, 5
