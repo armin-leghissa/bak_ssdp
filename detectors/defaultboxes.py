@@ -45,13 +45,35 @@ def xywh(fig_size, feat_size, steps, scales, aspect_ratios, clamp=True):
 
 def ltrb(fig_size, feat_size, steps, scales, aspect_ratios):
     """
-    For IoU calculation: default boxes in ltrb format.
+    Default boxes in ltrb format, for IoU calculation and encoding.
+
+    As in NVIDIA's original, they are derived from the clamped xywh boxes and are not clamped again,
+    so their centers and sizes are exactly the default boxes used for decoding (see xywh()).
+    NOTE: clamping in ltrb format would shift centers and sizes of large and border boxes,
+    so encoding and decoding would refer to different default boxes.
+
+    Parameters
+    ----------
+    fig_size : int
+        Input image size in px.
+    feat_size : list of int
+        Sizes of the feature maps.
+    steps : list of int
+        Strides of the feature maps in px.
+    scales : list of int
+        Box scales in px, one more than feature maps.
+    aspect_ratios : list of list of int
+        Additional aspect ratios per feature map.
+
+    Returns
+    -------
+    torch.Tensor
+        Default boxes, Px4, ltrb, relative (may exceed [0, 1] for large boxes).
     """
-    dboxes = xywh(fig_size, feat_size, steps, scales, aspect_ratios, clamp=False)
+    dboxes = xywh(fig_size, feat_size, steps, scales, aspect_ratios, clamp=True)
     dboxes_ltrb = dboxes.clone()
     dboxes_ltrb[:, 0] = dboxes[:, 0] - 0.5 * dboxes[:, 2]
     dboxes_ltrb[:, 1] = dboxes[:, 1] - 0.5 * dboxes[:, 3]
     dboxes_ltrb[:, 2] = dboxes[:, 0] + 0.5 * dboxes[:, 2]
     dboxes_ltrb[:, 3] = dboxes[:, 1] + 0.5 * dboxes[:, 3]
-    dboxes_ltrb.clamp_(min=0, max=1)
     return dboxes_ltrb
