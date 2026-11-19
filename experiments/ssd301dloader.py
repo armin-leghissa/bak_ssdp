@@ -9,7 +9,7 @@ This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 import env
 
 from detectors import config, defaultboxes
-from data.pdestre import PDESTREVid, M, L
+from data.pdestre import PDESTREImg, PDESTREVid, M, L, A
 from modules import containers as C
 from modules import transforms as TT
 from modules.encoding import SSDEncoding0, SSDEncoding1
@@ -40,18 +40,40 @@ loss = SSDLoss()
 
 
 #detector = SSDDetector(optimized=True, modelfile=env.SSD301, network=N.SSD301())
-dtrain = PDESTREVid(
+# NOTE: PDESTREVid is currently not functional for known reasons: torchvision.io.VideoReader was removed
+# (torchvision 0.29). PDESTREImg is used instead.
+# dtrain = PDESTREVid(
+#     env.DATA_PDESTRE,
+#     transform=TT.SSDTrainEvalDataPreprocess(
+#         getlabels=TT.LabelEncodeSimple(attribute=A.accessories),
+#         crop=TT.SSDCenterRandCrop(smean=325, ssigma=8)
+#     ),
+#     mode=M.Training,
+#     split=0.7
+# )
+# dtest = PDESTREVid(
+#     env.DATA_PDESTRE,
+#     transform=TT.SSDTrainEvalDataPreprocess(
+#         getlabels=TT.LabelEncodeSimple(attribute=A.accessories),
+#         crop=TT.SSDCenterRandCrop(smean=325, ssigma=8)
+#     ),
+#     mode=M.Testing,
+#     split=0.7
+# )
+dtrain = PDESTREImg(
     env.DATA_PDESTRE,
     transform=TT.SSDTrainEvalDataPreprocess(
-        crop=TT.SSDBottomRandCrop()
+        getlabels=TT.LabelEncodeSimple(attribute=A.accessories),
+        crop=TT.SSDCenterRandCrop(smean=325, ssigma=8)
     ),
     mode=M.Training,
     split=0.7
 )
-dtest = PDESTREVid(
+dtest = PDESTREImg(
     env.DATA_PDESTRE,
     transform=TT.SSDTrainEvalDataPreprocess(
-        crop=TT.SSDBottomCenterCrop()
+        getlabels=TT.LabelEncodeSimple(attribute=A.accessories),
+        crop=TT.SSDCenterRandCrop(smean=325, ssigma=8)
     ),
     mode=M.Testing,
     split=0.7

@@ -281,6 +281,8 @@ class PDESTREI(Dataset):
         pass
 
 
+# NOTE: currently not functional for known reasons: torchvision.io.VideoReader was removed (torchvision 0.29).
+# Use PDESTREImg instead.
 class PDESTREVid(PDESTREI):
     """
     PDESTRE dataset for videos.

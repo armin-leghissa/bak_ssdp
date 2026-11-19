@@ -6,6 +6,8 @@ Some less important expermiments on video streams.
 This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 """
 
+# NOTE: currently not functional for known reasons: torchvision.io.VideoReader was removed (torchvision 0.29).
+
 import env
 from util.visual import plotImage
 from torchvision import io, set_video_backend
