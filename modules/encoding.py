@@ -104,8 +104,9 @@ class SSDEncoding0(nn.Module):
         wh = t.log(wh/pwh) / self.v1
         bout[:, :2], bout[:, 2:] = cc, wh
 
-        # loss expects formats: Bx4xP, BxP
-        return bout.view(B, 4, P), lout.view(B, P)
+        # loss expects formats: Bx4xP, BxP.
+        # NOTE: bout holds one row per prior (BPx4), so it must be transposed, view(B, 4, P) would mix up priors and coordinates.
+        return bout.view(B, P, 4).transpose(1, 2).contiguous(), lout.view(B, P)
 
 
 class SSDEncoding1(nn.Module):
@@ -187,5 +188,6 @@ class SSDEncoding1(nn.Module):
         wh = t.log(wh/pwh) / self.v1
         bout[:, :2], bout[:, 2:] = cc, wh
 
-        # loss expects formats: Bx4xP, BxP
-        return bout.view(B, 4, P), lout.view(B, P)
+        # loss expects formats: Bx4xP, BxP.
+        # NOTE: bout holds one row per prior (BPx4), so it must be transposed, view(B, 4, P) would mix up priors and coordinates.
+        return bout.view(B, P, 4).transpose(1, 2).contiguous(), lout.view(B, P)
