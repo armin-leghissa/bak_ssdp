@@ -29,9 +29,12 @@ ttrain = C.Sequential(
     TT.SSDTrainPP(),
 )
 
+# prior boxes: ltrb, relative (also used for visualizing the assignments in testByRealData())
+priors = defaultboxes.ltrb(**config.SSD300_Coco)
+
 # for the original, for pedestrians not ideal box configuration, a smaller threshold performs better.
-encoder0 = SSDEncoding0(defaultboxes.ltrb(**config.SSD300_Coco))
-encoder1 = SSDEncoding1(defaultboxes.ltrb(**config.SSD300_Coco), threshold=0.45)
+encoder0 = SSDEncoding0(priors)
+encoder1 = SSDEncoding1(priors, threshold=0.45)
 
 encoder0 = jit.script(encoder0)
 encoder1 = jit.script(encoder1)
@@ -189,10 +192,9 @@ def testByRealData(encoder=encoder0):
         # filter results for pretty printing and testing
         mask = (c > 0)
 
-        # visualize assignments
-        # NOTE to make this visible, comment-out updating the priors in encoding.
-        # NOTE also the output shape of the encoder should be BxPx4 and BxP, respectively.
-        plotBBoxesGT(f, boxes=b[mask])
+        # visualize assignments: the priors matched to any ground truth box (batch size 1).
+        # NOTE: only the labels of the encoder output are used, the encoded boxes are offsets relative to the priors.
+        plotBBoxesGT(f, boxes=priors[mask[0]])
 
         print("Output:")
         print(c[mask])
