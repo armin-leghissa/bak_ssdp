@@ -125,9 +125,9 @@ def plotBBoxesGT(image, boxes, classes=None, confidences=None, labels=None):
         # align indices filtering
         classes -= 1
 
-    # make boxes absolute and convert to xywh
+    # make boxes absolute and convert to xywh (image: CxHxW or 1xCxHxW)
     dev = image.device
-    isize = torch.tensor(image.size()[1:], device=dev).flip(0)
+    isize = torch.tensor(image.shape[-2:], device=dev).flip(0)
     boxes[:,2:] -= boxes[:,:2] # xywh
     boxes[:,:2]*=isize
     boxes[:,2:]*=isize

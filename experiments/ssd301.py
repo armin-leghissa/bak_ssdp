@@ -22,15 +22,15 @@ from torch import nn, device
 from torchvision import transforms as T
 
 
-# preprocessor for img-only data
-datapp = nn.Sequential(
+# preprocessor for inference on simple img-only data
+datapp_si = nn.Sequential(
     TT.FloatImage(device=device('cuda')),
     T.Resize([300,], antialias=True),
     T.CenterCrop(300),
 )
 
-# special preprocessor for ssd data (supports tuple of tensors)
-data5pp = C.Sequential(
+# special preprocessor for view pdestre data (supports tuple of tensors)
+datapp_pv = C.Sequential(
     TT.SSDFloatImage(device=device('cuda')),
     TT.SSDTrainEvalDataPreprocess(
         getlabels=TT.LabelEncodeSimple(attribute=A.accessories),
@@ -39,41 +39,51 @@ data5pp = C.Sequential(
     TT.SSDTrainPP(),
 )
 
+# preprocessor for inference on pedestre data: no augmentation, no normalization (done by the detector)
+datapp_pi = C.Sequential(
+    TT.SSDFloatImage(device=device('cuda')),
+    TT.SSDInfDataPreprocess(
+        getlabels=TT.LabelEncodeSimple(attribute=A.accessories),
+        crop=TT.SSDCenterRandCrop(smean=315, ssigma=9),
+    ),
+)
+
 detector = SSDDetector(modelfile=env.SSD301, network=N.SSD301())
-data = FolderSet2(env.DATA_SSD300, transform=datapp)
-data5 = PDESTREImg(env.DATA_PDESTRE, transform=data5pp)
+data_si = FolderSet2(env.DATA_SSD300, transform=datapp_si)
+data_pv = PDESTREImg(env.DATA_PDESTRE, transform=datapp_pv)
+data_pi = PDESTREImg(env.DATA_PDESTRE, transform=datapp_pi)
 
 duration = PTimer()
 
 
-def view(i):
+def viewp(i):
     """
-    test the augmentation pipeline.
+    test the augmentation pipeline (just view) on pdestre dataset.
     """
     duration.begin()
-    im, b, c = data5[i]
+    im, b, c = data_pv[i]
     print(f"fetch image: {duration}")
     plotBBoxesGT(im, boxes=b, classes=c, labels=L.accessories)
 
 
-def run(i):
+def runs(i):
     """
-    Run and plot samples from a simple dataset.
+    Run and plot inference on a simple dataset.
     """
     duration.begin()
-    im, _ = data[i]
+    im, _ = data_si[i]
     print(f"fetch image: {duration}")
     boxes, classes, scores, bindex = detector.run(im)
     print(f"detections: {len(scores)}, {duration}")
     plotBBoxes(im, boxes=boxes, classes=classes, confidences=scores, labels=detector.labels)
 
 
-def run5(i):
+def runp(i):
     """
-    Run and plot samples from pdestre dataset.
+    Run and plot inference on pdestre dataset.
     """
     duration.begin()
-    im, _, _ = data5[i]
+    im, _, _ = data_pi[i]
     print(f"fetch image: {duration}")
     boxes, classes, scores, bindex = detector.run(im)
     print(f"detections: {len(scores)}, {duration}")
@@ -81,12 +91,11 @@ def run5(i):
 
 
 def main():
-    # test on pdestre dataset:
-    #run5(100)
-
-    # test on a simple dataset with many object types
-    run(3)
-    #view(88153)
+    # inference on pdestre dataset:
+    runp(1000)
+    # inference on a simple, img-only dataset:
+    runs(3)
+    viewp(1000)
 
 
 if __name__=="__main__":

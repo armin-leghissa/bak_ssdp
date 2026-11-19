@@ -19,23 +19,24 @@ from util.timing import PTimer
 
 from torch import device
 
-# generic model variants
-variants=('10b4l5w', '12b5l5w')
+# trained model variants: snapshot names, i.e. str() of the training Parameters (see SSDTrainer.save()).
+# NOTE: attrib must match the attribute within the snapshot name.
+variants=('f_gender_e1-b08-l3m3-w5m4',)
 
 attrib = A.gender
 labels = L.labels(attrib)
 nlabels = L.size(attrib)+1
 variant = variants[0]
-model = env.getSSDPPath(A.name(attrib), variant)
+model = env.getSSDPPath(variant)
 
-# special preprocessor for ssd data (supports tuple of tensors)
+# special preprocessor for ssd data (supports tuple of tensors).
+# NOTE: no normalization here, the detector normalizes its input.
 datapp = C.Sequential(
     TT.SSDFloatImage(device=device('cuda')),
     TT.SSDInfDataPreprocess(
         getlabels=TT.LabelEncodeSimple(attribute=attrib),
         crop=TT.SSDCenterRandCrop(smean=325, ssigma=8),
     ),
-    TT.SSDEvalPP(),
 )
 
 extractor = dict(

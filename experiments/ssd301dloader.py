@@ -14,7 +14,7 @@ from modules import containers as C
 from modules import transforms as TT
 from modules.encoding import SSDEncoding0, SSDEncoding1
 from modules.loss import SSDLoss
-from util.visual import plotBBoxes
+from util.visual import plotBBoxesGT
 from util.timing import PTimer
 
 from torch.utils.data import DataLoader
@@ -81,7 +81,7 @@ def view(i):
     duration.begin()
     im, b, c = dtrain[i]
     print(f"fetch image: {duration}")
-    plotBBoxes(im, boxes=b, classes=c, labels=L.accessories, relative=True)
+    plotBBoxesGT(im, boxes=b, classes=c, labels=L.accessories)
 
 
 def testBySampeData():
@@ -153,7 +153,7 @@ def testByRealData(encoder=encoder0):
         mask = (c > 0)
 
         # visualize boxes
-        plotBBoxes(f, boxes=b[mask], relative=True)
+        plotBBoxesGT(f, boxes=b[mask])
 
         # use classes as ids for debugging and reidentifying
         c[mask]=t.linspace(1,c[mask].shape[0],c[mask].shape[0], dtype=t.uint8)
@@ -170,7 +170,7 @@ def testByRealData(encoder=encoder0):
         # visualize assignments
         # NOTE to make this visible, comment-out updating the priors in encoding.
         # NOTE also the output shape of the encoder should be BxPx4 and BxP, respectively.
-        plotBBoxes(f, boxes=b[mask], relative=True)
+        plotBBoxesGT(f, boxes=b[mask])
 
         print("Output:")
         print(c[mask])

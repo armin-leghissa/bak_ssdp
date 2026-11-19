@@ -32,8 +32,34 @@ PLOT_BASE=HOME/"Nextcloud/uni/diplom/arbeit/gfx"
 PLOT_ATTR=PLOT_BASE/"attr"
 
 
-def getSSDPName(attribute:str, snapshot:str):
-    return f"{SSDP301.stem}_{attribute}_{snapshot}"
+def getSSDPName(snapshot:str):
+    """
+    Name of a trained SSDP301 model, as created by SSDTrainer.save().
 
-def getSSDPPath(attribute:str, snapshot:str):
-    return SSDP301.with_stem(getSSDPName(attribute, snapshot))
+    Parameters
+    ----------
+    snapshot : str
+        Snapshot name, i.e. str() of the training Parameters, e.g. 'f_gender_e1-b08-l3m3-w5m4'.
+
+    Returns
+    -------
+    str
+        Model name without suffix, e.g. 'ssdp301_f_gender_e1-b08-l3m3-w5m4'.
+    """
+    return f"{SSDP301.stem}_{snapshot}"
+
+def getSSDPPath(snapshot:str):
+    """
+    Path of a trained SSDP301 model, as created by SSDTrainer.save().
+
+    Parameters
+    ----------
+    snapshot : str
+        Snapshot name, i.e. str() of the training Parameters, e.g. 'f_gender_e1-b08-l3m3-w5m4'.
+
+    Returns
+    -------
+    Path
+        Model file path within MODELPATH.
+    """
+    return SSDP301.with_stem(getSSDPName(snapshot))

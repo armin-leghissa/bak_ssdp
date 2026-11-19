@@ -71,4 +71,4 @@ def main(attr, full):
     showBoxes(4786)
 
 if __name__=="__main__":
-    main(attr=A.accessories, full=False)
+    main(attr=A.accessories, full=True)

@@ -40,6 +40,27 @@ defaultExtractor = dict(
 )
 
 
+def setTrainMode(module):
+    """
+    Put a module into training mode, but keep frozen batch norm layers in eval mode.
+
+    A batch norm layer with frozen parameters (requires_grad=False) belongs to a frozen
+    part of the network, e.g. the pretrained backbone. In training mode its running
+    statistics would still be overwritten by the training batches, so it stays in eval mode.
+    Works for eager and jit-scripted modules.
+
+    Parameters
+    ----------
+    module : torch.nn.Module
+        Module or pipeline to put into training mode.
+    """
+    module.train()
+    for m in module.modules():
+        name = getattr(m, 'original_name', type(m).__name__)
+        if name.startswith('BatchNorm') and not any(p.requires_grad for p in m.parameters()):
+            m.eval()
+
+
 class SSDDetector():
     """
     New nn.Module based detector (inference only) for SSD/SSDP.
@@ -187,14 +208,17 @@ class SSDTrainer:
             L.SSDLoss()
         )
 
-        # optimizing where applicable
-        trainpipeline.cuda().train()
-        evalpipeline.cuda().eval()
+        # NOTE: both pipelines share the network, so train/eval mode is set right
+        # before usage, see _train_epoch() and _test().
+        trainpipeline.cuda()
+        evalpipeline.cuda()
 
+        # optimizing where applicable.
+        # NOTE: the eval pipeline must not be frozen (e.g. by jit.optimize_for_inference):
+        # freezing clones the network, so evaluation would use outdated weights.
         if self.optimized:
             self.trainpipeline = jit.script(trainpipeline)
-            evalpipeline = jit.script(evalpipeline)
-            self.evalpipeline = jit.optimize_for_inference(evalpipeline)
+            self.evalpipeline = jit.script(evalpipeline)
         else:
             self.trainpipeline = trainpipeline
             self.evalpipeline = evalpipeline
@@ -219,30 +243,61 @@ class SSDTrainer:
         w = 2 #os.cpu_count()
         bstrain = self.parameters.batchsize
         bstest  = 2*bstrain
-        self.trainloader = DataLoader(self.trainset, batch_size=bstrain, pin_memory=True, num_workers=w)
+        # drop_last: batch norm layers in training mode need more than one value per channel,
+        # the last additional block has 1x1 outputs, so a last batch of size 1 would fail.
+        self.trainloader = DataLoader(self.trainset, batch_size=bstrain, pin_memory=True, num_workers=w, drop_last=True)
         self.testloader  = DataLoader(self.testset, batch_size=bstest, pin_memory=True, num_workers=w)
 
     def _test(self):
-        data = iter(self.testloader)
-        loss = torch.tensor([], device="cuda")
-        i = 0
+        """
+        Evaluate the network on the test set.
+
+        The network runs in eval mode without gradients (no autograd graphs are kept),
+        afterwards the training mode is restored.
+
+        Returns
+        -------
+        loss : torch.Tensor
+            Median of the batch losses.
+        duration : Timer
+            Duration of the test run.
+        """
         duration = Timer(millis=False)
+        losses = []
 
-        while True:
-            try:
-                i += 1
-                fbc = next(data)
-                loss = torch.cat((loss, self.evalpipeline(fbc).unsqueeze(0)))
-            except StopIteration as si:
-                # make iteration stop visible if not due to regular end
-                if si.args: print(f"\tEnded test run: {si}")
-                break
+        self.evalpipeline.eval()
+        with torch.no_grad():
+            for fbc in self.testloader:
+                losses.append(self.evalpipeline(fbc))
+        setTrainMode(self.trainpipeline)
 
-        return loss.median().cpu(), duration
+        return torch.stack(losses).median().cpu(), duration
 
     def _train_epoch(self, iteration):
+        """
+        Train the network for one epoch.
+
+        Parameters
+        ----------
+        iteration : int
+            Global (0-based) iteration counter over all epochs at the start of this epoch.
+
+        Returns
+        -------
+        tlosses : list of torch.Tensor
+            Recorded training losses.
+        tpoints : list of int
+            Global iterations of the recorded training losses.
+        elosses : list of torch.Tensor
+            Recorded evaluation losses.
+        epoints : list of int
+            Global iterations of the recorded evaluation losses.
+        iteration : int
+            Global iteration counter at the end of this epoch.
+        """
         duration = Timer(millis=False)
         tlosses = []
+        tpoints = []
         elosses = []
         epoints = []
         data    = iter(self.trainloader)
@@ -252,36 +307,34 @@ class SSDTrainer:
         #10*(32/self.parameters.batchsize)
         nt, ne = self.granularity
 
-        while True:
-            try:
-                fbc = next(data)
-                loss = self.trainpipeline(fbc)
-                self.optimizer.zero_grad()
-                loss.backward()
-                self.optimizer.step()
+        setTrainMode(self.trainpipeline)
+        # b: 1-based batch index within this epoch, it: 1-based global iteration
+        for b, fbc in enumerate(data, start=1):
+            loss = self.trainpipeline(fbc)
+            self.optimizer.zero_grad()
+            loss.backward()
+            self.optimizer.step()
 
-                # only print status all nt batches
-                it = iteration+1
-                if (it % nt == 0) or (it == batches):
-                    tl = loss.detach().cpu()
-                    print(f"\tBatch {it:>6}:\tduration: {duration}, tloss: {tl.item():.02f}")
-                    tlosses.append(tl)
+            it = iteration+1
+            last = (b == batches)
 
-                # only test all ne batches to shorten training time
-                if (it % ne == 0) or (it == batches) or (it == 1):
-                    el, ed = self._test()
-                    print(f"\t\t\t\t\tduration: {ed}, eloss: {el.item():.02f}")
-                    elosses.append(el)
-                    epoints.append(iteration)
+            # only print status all nt batches and at the end of the epoch
+            if (it % nt == 0) or last:
+                tl = loss.detach().cpu()
+                print(f"\tBatch {it:>6}:\tduration: {duration}, tloss: {tl.item():.02f}")
+                tlosses.append(tl)
+                tpoints.append(iteration)
 
-                iteration += 1
+            # only test all ne batches to shorten training time, but at the start and end of the epoch
+            if (it % ne == 0) or last or (it == 1):
+                el, ed = self._test()
+                print(f"\t\t\t\t\tduration: {ed}, eloss: {el.item():.02f}")
+                elosses.append(el)
+                epoints.append(iteration)
 
-            except StopIteration as si:
-                # make iteration stop visible if not due to regular end
-                if si.args: print(f"\tEnded epoch: {si}")
-                break
+            iteration += 1
 
-        return tlosses, elosses, epoints, iteration
+        return tlosses, tpoints, elosses, epoints, iteration
 
     def train(self, parameters:Parameters):
         self.parameters = p = parameters
@@ -292,6 +345,7 @@ class SSDTrainer:
 
         iteration = 0
         tlosses = []
+        tpoints = []
         elosses = []
         epoints = []
         duration = Timer(millis=False)
@@ -304,9 +358,10 @@ class SSDTrainer:
 
         for epoch in range(0, p.epochs):
             duration.begin()
-            tl, el, ep, iteration = self._train_epoch(iteration)
+            tl, tp, el, ep, iteration = self._train_epoch(iteration)
             print(f"Epoch {epoch:>6}: duration: {duration}, loss: {tl[-1]:.02f}")
             tlosses.extend(tl)
+            tpoints.extend(tp)
             elosses.extend(el)
             epoints.extend(ep)
 
@@ -320,9 +375,7 @@ class SSDTrainer:
         epoints = torch.tensor(epoints).numpy()
 
         # construct an approximation graph for training losses
-        n, = tlosses.shape
-        xs = np.array(tuple(range(n)))*self.granularity[0]
-        xs[-1] = epoints[-1]
+        xs = np.array(tpoints)
         poly = np.polyfit(xs, tlosses, 5)
         tapprox = np.poly1d(poly)(xs)
         return xs, tlosses, tapprox, epoints, elosses

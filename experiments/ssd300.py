@@ -26,9 +26,9 @@ datapp = nn.Sequential(
     T.CenterCrop(300),
 )
 
-# detector without postprocessor for benchmarking
-detector0 = SSDDetector(postprocess=[], optimized=True)
-detector01 = SSDDetector(postprocess=[], optimized=True, modelfile=env.SSD301, network=N.SSD301())
+# detector without extractor (decoding, nms, postprocessing) for benchmarking
+detector0 = SSDDetector(extractor=[], optimized=True)
+detector01 = SSDDetector(extractor=[], optimized=True, modelfile=env.SSD301, network=N.SSD301())
 # detectors for full testing
 detector1 = SSDDetector(optimized=False)
 detector2 = SSDDetector(optimized=True)
@@ -175,7 +175,7 @@ def run(i, detector=detector2):
 
     print("shape of the output tensors\n----------------------------")
     print(boxes.shape, scores.shape)
-    plotBBoxes(im, boxes=boxes, classes=classes, confidences=scores, labels=detector1.labels, relative=True)
+    plotBBoxes(im, boxes=boxes, classes=classes, confidences=scores, labels=detector1.labels)
 
 
 def main():

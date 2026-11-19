@@ -30,7 +30,7 @@ def getSeries(attrib, sort=True, normalize=True):
     # sanitize series, not all classes might be utilized
     #series=series.reindex(index=range(len(L.labels(attrib))), fill_value=0)
     series=series.reindex(index=range(1, len(L.labels(attrib))+1), fill_value=0)
-    series.set_axis(L.labels(attrib), inplace=True)
+    series = series.set_axis(L.labels(attrib))
     if sort: series.sort_values(inplace=True)
     series.name = f"Attribute '{attrib}'"
     if normalize: series/=data.shape[0]/100
