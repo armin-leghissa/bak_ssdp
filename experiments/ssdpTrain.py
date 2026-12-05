@@ -17,6 +17,8 @@ from util.visual import plotValues
 import numpy as np
 
 
+# NOTE: the datasets deliver the labels of all attributes (no getlabels in the transform),
+# the trainer selects the attribute of the respective training parameters.
 dtrain = PDESTREImg(
     env.DATA_PDESTRE,
     transform=TT.SSDTrainEvalDataPreprocess(

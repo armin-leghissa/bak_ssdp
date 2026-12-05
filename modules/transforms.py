@@ -210,7 +210,13 @@ class LabelEncodeSimple(nn.Module):
     """
     Label encoding simply by selecting one appropriate attribute.
     """
-    def __init__(self, attribute=3):
+    def __init__(self, attribute:int):
+        """
+        Parameters
+        ----------
+        attribute : int
+            Index of the attribute to select, see data.pdestre.A.
+        """
         super().__init__()
         self.attribute = attribute
 
@@ -218,28 +224,47 @@ class LabelEncodeSimple(nn.Module):
         """
         Parameters
         ----------
-        x : ByteTensor, NxL
-            All labels, for all attributes from PDESTRE dataset.
+        x : ByteTensor, ...xL
+            All labels, for all attributes from PDESTRE dataset: NxL (one frame) or BxMxL (batch).
 
         Returns
         -------
-        x : ByteTensor, N
-            Labels for selected attribute only.
+        x : ByteTensor, ...
+            Labels for selected attribute only: N or BxM.
         """
-        x = x[:,self.attribute]
+        x = x[..., self.attribute]
         return x
+
+
+def labelSelection(getlabels):
+    """
+    Create the label selection module for the preprocessors.
+
+    Parameters
+    ----------
+    getlabels : nn.Module, int or None
+        Label selection module, or attribute index for LabelEncodeSimple,
+        or None for keeping the labels of all attributes.
+
+    Returns
+    -------
+    nn.Module or None
+        Label selection module, None for keeping all attributes.
+    """
+    return (LabelEncodeSimple(getlabels) if isinstance(getlabels, int) else getlabels)
 
 
 class SSDInfDataPreprocess(nn.Module):
     """
     Dataset preprocess for inference only.
     Performs the minimum required transforms crop and resize, no padding.
+    getlabels selects the attribute (module or attribute index); None keeps the labels of all attributes.
     """
-    def __init__(self, size=(300,300), getlabels=LabelEncodeSimple(), crop=SSDCenterRandCrop()):
+    def __init__(self, size=(300,300), getlabels=None, crop=SSDCenterRandCrop()):
         super().__init__()
         self.crop = crop
         self.resize = T.Resize(size, antialias=True)
-        self.getlabels = (getlabels if isinstance(getlabels, nn.Module) else LabelEncodeSimple(getlabels))
+        self.getlabels = labelSelection(getlabels)
 
     def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
         frame, boxes, labels = self.crop(x)
@@ -253,12 +278,14 @@ class SSDTrainEvalDataPreprocess(nn.Module):
     Dataset preprocess for training/evaluation.
     Performs augmentation transforms crop and resize randomly/fixed and target padding.
     It is intended for usage in dataset preprocess, before batch sampling.
+    getlabels selects the attribute (module or attribute index); None keeps the labels of all attributes.
+    NOTE: for SSDTrainer keep getlabels=None, the trainer selects the attribute of the training parameters.
     """
-    def __init__(self, size=(300,300), getlabels=LabelEncodeSimple(), crop=SSDCenterRandCrop()):
+    def __init__(self, size=(300,300), getlabels=None, crop=SSDCenterRandCrop()):
         super().__init__()
         self.crop = crop
         self.resize = T.Resize(size, antialias=True)
-        self.getlabels = (getlabels if isinstance(getlabels, nn.Module) else LabelEncodeSimple(getlabels))
+        self.getlabels = labelSelection(getlabels)
         self.padding = TargetPadding()
 
     def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
@@ -273,14 +300,17 @@ class SSDEvalPP(nn.Module):
     """
     Transformations for evaluation. No augmentations needed.
     It is intended for usage on batches coming from dataloader.
+    getlabels selects the attribute (module or attribute index); None keeps the labels as they are.
     """
-    def __init__(self):
+    def __init__(self, getlabels=None):
         super().__init__()
         self.convert = SSDFloatImage(device='cuda')
+        self.getlabels = labelSelection(getlabels)
         self.normalize=T.Normalize(mean=C.NORM_MEAN, std=C.NORM_STD)
 
     def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
         frame, boxes, labels = self.convert(x)
+        if self.getlabels is not None: labels = self.getlabels(labels)
         frame = self.normalize(frame)
         return frame, boxes, labels
 
@@ -289,10 +319,12 @@ class SSDTrainPP(nn.Module):
     """
     Transformations for training. Performs augmentation.
     It is intended for usage on batches coming from dataloader.
+    getlabels selects the attribute (module or attribute index); None keeps the labels as they are.
     """
-    def __init__(self):
+    def __init__(self, getlabels=None):
         super().__init__()
         self.convert = SSDFloatImage(device='cuda')
+        self.getlabels = labelSelection(getlabels)
         self.mirror = SSDRandomMirror(p=0.5)
         # parameters taken from NVIDIA's SSDv1.1 project
         self.jitter = T.ColorJitter(brightness=0.125, contrast=0.5, saturation=0.5, hue=0.05)
@@ -300,8 +332,9 @@ class SSDTrainPP(nn.Module):
         self.normalize=T.Normalize(mean=C.NORM_MEAN, std=C.NORM_STD)
 
     def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
-        x = self.convert(x)
-        frame, boxes, labels = self.mirror(x)
+        frame, boxes, labels = self.convert(x)
+        if self.getlabels is not None: labels = self.getlabels(labels)
+        frame, boxes, labels = self.mirror((frame, boxes, labels))
         frame = self.jitter(frame)
         frame = self.noise(frame)
         frame = self.normalize(frame)

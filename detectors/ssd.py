@@ -12,6 +12,7 @@ import constants as C
 
 from detectors import defaultboxes, config
 from detectors.factory import SSDFactory
+from data.pdestre import A
 
 from modules import networks as N
 from modules import decoding as D
@@ -192,17 +193,39 @@ class SSDTrainer:
             case N.Learning.Features:
                 self.network, self.labels = self.factory.create4TrainFeatures(p.attribute)
 
+    def _check_datasets(self):
+        """
+        Ensure that both datasets deliver the labels of all attributes.
+
+        The attribute is selected by the pipelines from the training parameters, so it always
+        matches the heads of the network. A dataset which already selects an attribute
+        (getlabels in its transform) would be trained silently with wrong labels.
+
+        Raises
+        ------
+        ValueError
+            If a dataset does not deliver labels of shape MxA.count().
+        """
+        for name, dataset in (('trainset', self.trainset), ('testset', self.testset)):
+            _, _, labels = dataset[0]
+            if labels.dim() != 2 or labels.shape[-1] != A.count():
+                raise ValueError(
+                    f"{name} must deliver the labels of all {A.count()} attributes, got shape {tuple(labels.shape)}. "
+                    "The trainer selects the attribute from the training parameters, so use getlabels=None in the dataset transform."
+                )
+
     def _init_pipelines(self):
-        # create pipelines
+        # create pipelines, the label attribute is selected from the training parameters (like the heads).
         priors = defaultboxes.ltrb(**config.SSD300_PDESTRE)
+        attribute = A.index(self.parameters.attribute)
         trainpipeline = CC.SSDPipeline(
-            TT.SSDTrainPP(),
+            TT.SSDTrainPP(getlabels=attribute),
             E.SSDEncoding0(priors),
             self.network,
             L.SSDLoss()
         )
         evalpipeline = CC.SSDPipeline(
-            TT.SSDEvalPP(),
+            TT.SSDEvalPP(getlabels=attribute),
             E.SSDEncoding0(priors),
             self.network,
             L.SSDLoss()
@@ -338,6 +361,7 @@ class SSDTrainer:
 
     def train(self, parameters:Parameters):
         self.parameters = p = parameters
+        self._check_datasets()
         self._init_loaders()
         self._init_network()
         self._init_pipelines()
