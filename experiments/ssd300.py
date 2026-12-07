@@ -45,7 +45,7 @@ def benchmarkDecoding(n=20, warmup=5):
     decode = D.BBoxDecode(defaultboxes.xywh(**config.SSD300_Coco)).cuda()
     nms0 = D.FilterNMS0()
     nms1 = D.FilterNMS1()
-    nms2 = D.FilterNMS2()
+    nms2 = D.FilterNMS2(classwise=True) # class wise, as nms0 and nms1
 
     for i in range(warmup):
         im, _ = data[i%len(data)]

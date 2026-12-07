@@ -38,7 +38,7 @@ from torchvision import transforms as T
 # working best with original SSD300 detector of 80 classes.
 defaultExtractor = dict(
     decode=D.BBoxDecode(defaultboxes.xywh(**config.SSD300_PDESTRE)),
-    filter=D.FilterNMS2(),
+    filter=D.FilterNMS2(classwise=True),
     postprocess=D.PostProcess(topk=64, minprob=0.25)
 )
 

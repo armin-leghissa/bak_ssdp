@@ -68,7 +68,7 @@ class BBoxDecode(nn.Module):
 class FilterNMS0(nn.Module):
     """
     Original nms algorithm from the project SSD300v1.1 by NVIDIA.
-    It has only minor alignmets to be module compatible.
+    It has only minor alignments to be module compatible.
     """
 
     def __init__(self, iou_treshold=0.5, score_treshold=0.05, topk=200):
@@ -168,19 +168,37 @@ class FilterNMS1(nn.Module):
 
 class FilterNMS2(nn.Module):
     """
-    NMS filter without loops and batch compatible by utilizeng batched_nms from torchvision.
+    NMS filter without loops and batch compatible by utilizing batched_nms from torchvision.
     Uses same parameters as original implementation.
     Inspired by: https://github.com/etienne87/torch_object_rnn/blob/master/core/anchors.py
     """
-    def __init__(self, iou_treshold=0.5, score_treshold=0.05, topk=200):
+    def __init__(self, iou_treshold=0.5, score_treshold=0.05, topk=200, classwise=False):
+        """
+        Parameters
+        ----------
+        iou_treshold : float, optional
+            Boxes overlapping a higher scored box by more than this IoU are suppressed.
+            The default is 0.5.
+        score_treshold : float, optional
+            Minimum class confidence of a candidate box. The default is 0.05.
+        topk : int, optional
+            Maximum number of candidate boxes (highest confidences) passed to NMS. The default is 200.
+        classwise : bool, optional
+            True: suppress only boxes of the same class (as NVIDIA's original), so one object may be
+            framed several times with different labels.
+            False: suppress across all classes within an image, so each object keeps only its
+            highest scored box and label; iou_treshold then also separates neighbouring objects of
+            different classes. The default is False.
+        """
         super().__init__()
         self.iou_treshold=iou_treshold
         self.score_treshold=score_treshold
         self.topk = topk
+        self.classwise = classwise
 
     def forward(self, x:Tuple[t.Tensor, t.Tensor]):
         """
-        Performs NMS algorithm, class wise and in a batched manner.
+        Performs NMS algorithm, class wise or across classes (see classwise), in a batched manner.
         Following format compoents are used:
             B = batchsize
             C = classes count
@@ -227,8 +245,9 @@ class FilterNMS2(nn.Module):
             boxes = boxes[idx][:self.topk]
             indices = indices[idx][:self.topk]
 
-        # finally apply batched nms from torchvision
-        keep = O.batched_nms(boxes, confs, indices, self.iou_treshold)
+        # finally apply batched nms from torchvision: groups are (image, class) or images only.
+        groups = indices if self.classwise else t.div(indices, C, rounding_mode='trunc')
+        keep = O.batched_nms(boxes, confs, groups, self.iou_treshold)
         boxes = boxes[keep]
         confs = confs[keep]
         labels = indices[keep]
