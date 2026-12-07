@@ -5,6 +5,8 @@ Created on Sun Jul 10 22:12:23 2022
 Experimenting with ssd trainer.
 This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 """
+
+
 import torch
 
 import env
@@ -54,105 +56,60 @@ dtest = PDESTREImg(
 # parameters for complete training
 params = [
     Parameters(
-        epochs = 1,
-        batchsize = 8,
-        learningrate = 3e-3,
-        weightdecay = 5e-4,
         attribute = 'gender',
+        epochs = 3,
+        batchsize = 32,
+        weightdecay = 1e-2,
+        lr_start = 3e-3,
     ),
-    # Parameters(
-    #     epochs = 1,
-    #     batchsize = 10,
-    #     learningrate = 4e-3,
-    #     weightdecay = 5e-4,
-    #     attribute = 'gender',
-    # ),
-    # Parameters(
-    #     epochs = 1,
-    #     batchsize = 12,
-    #     learningrate = 5e-3,
-    #     weightdecay = 5e-4,
-    #     attribute = 'gender',
-    # ),
-    ########################################
     Parameters(
-        epochs = 1,
-        batchsize = 8,
-        learningrate = 3e-3,
-        weightdecay = 5e-4,
         attribute = 'body',
+        epochs = 3,
+        batchsize = 32,
+        weightdecay = 1e-2,
+        lr_start = 3e-3,
     ),
-    # Parameters(
-    #     epochs = 1,
-    #     batchsize = 10,
-    #     learningrate = 4e-3,
-    #     weightdecay = 5e-4,
-    #     attribute = 'body',
-    # ),
-    # Parameters(
-    #     epochs = 1,
-    #     batchsize = 12,
-    #     learningrate = 5e-3,
-    #     weightdecay = 5e-4,
-    #     attribute = 'body',
-    # ),
-    ########################################
     Parameters(
-        epochs = 1,
-        batchsize = 8,
-        learningrate = 3e-3,
-        weightdecay = 5e-4,
         attribute = 'ethnicity',
+        epochs = 3,
+        batchsize = 32,
+        weightdecay = 1e-2,
+        lr_start = 3e-3,
+    ),
+    Parameters(
+        attribute = 'accessories',
+        epochs = 3,
+        batchsize = 32,
+        weightdecay = 1e-2,
+        lr_start = 3e-3,
     ),
     # Parameters(
-    #     epochs = 1,
-    #     batchsize = 10,
-    #     learningrate = 4e-3,
-    #     weightdecay = 5e-4,
-    #     attribute = 'ethnicity',
-    # ),
-    # Parameters(
-    #     epochs = 1,
-    #     batchsize = 12,
-    #     learningrate = 5e-3,
-    #     weightdecay = 5e-4,
-    #     attribute = 'ethnicity',
-    # ),
-    #########################################
-    # Parameters(
-    #     epochs = 2,
-    #     batchsize = 10,
-    #     learningrate = 4e-3,
-    #     weightdecay = 5e-4,
-    #     attribute = 'accessories',
-    # ),
-    # Parameters(
-    #     epochs = 1,
-    #     batchsize = 10,
-    #     learningrate = 4e-3,
-    #     weightdecay = 5e-4,
     #     attribute = 'action',
+    #     epochs = 3,
+    #     batchsize = 32,
+    #     weightdecay = 1e-2,
+    #     lr_start = 3e-3,
     # ),
     # Parameters(
-    #     epochs = 1,
-    #     batchsize = 10,
-    #     learningrate = 4e-3,
-    #     weightdecay = 5e-4,
     #     attribute = 'glasses',
+    #     epochs = 3,
+    #     batchsize = 32,
+    #     weightdecay = 1e-2,
+    #     lr_start = 3e-3,
     # ),
     # Parameters(
-    #     epochs = 1,
-    #     batchsize = 10,
-    #     learningrate = 4e-3,
-    #     weightdecay = 5e-4,
     #     attribute = 'haircolor',
+    #     epochs = 3,
+    #     batchsize = 32,
+    #     weightdecay = 1e-2,
+    #     lr_start = 3e-3,
     # ),
     # Parameters(
-    #     epochs = 1,
-    #     batchsize = 10,
-    #     learningrate = 4e-3,
-    #     weightdecay = 5e-4,
     #     attribute = 'age',
+    #     epochs = 3,
+    #     batchsize = 32,
+    #     weightdecay = 1e-2,
+    #     lr_start = 3e-3,
     # ),
 ]
 

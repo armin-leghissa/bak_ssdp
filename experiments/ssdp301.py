@@ -20,13 +20,18 @@ from util.timing import PTimer
 from torch import device
 
 # trained model variants: snapshot names, i.e. str() of the training Parameters (see SSDTrainer.save()).
-# NOTE: attrib must match the attribute within the snapshot name.
-variants=('f_gender_e1-b08-l3m3-w5m4',)
+variants=(
+    'f_accessories_e3-b32-l3m3-w1m2',
+    'f_body_e3-b32-l3m3-w1m2',
+    'f_ethnicity_e3-b32-l3m3-w1m2',
+    'f_gender_e3-b32-l3m3-w1m2',
+)
 
-attrib = A.gender
+variant = variants[1]
+# the attribute is part of the snapshot name: '<mode>_<attribute>_e..-b..-l..-w..'
+attrib = A.index(variant.split('_')[1])
 labels = L.labels(attrib)
 nlabels = L.size(attrib)+1
-variant = variants[0]
 model = env.getSSDPPath(variant)
 
 # special preprocessor for ssd data (supports tuple of tensors).

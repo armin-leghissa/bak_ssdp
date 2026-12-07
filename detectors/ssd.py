@@ -23,12 +23,14 @@ from modules import containers as CC
 from util.timing import Timer
 
 import os
+import math
 import numpy as np
 
 import torch
 from torch import nn, jit
 from torch.utils.data import DataLoader
-from torch.optim.adam import Adam
+from torch.optim import AdamW
+from torch.optim.lr_scheduler import LambdaLR
 from torchvision import transforms as T
 
 
@@ -130,19 +132,51 @@ class SSDDetector():
 
 
 class Parameters:
+    """
+    Training parameters of SSDTrainer.
+
+    Only the typically varied parameters are part of the model and plot names (see __str__()),
+    lr_end and warmup are not.
+    """
     def __init__(self,
+            attribute,
             epochs,
             batchsize,
-            learningrate,
             weightdecay,
-            attribute,
+            lr_start,
+            lr_end=5e-5,
+            warmup=300,
             tmode=N.Learning.Features
         ):
-        # hyper parameters
+        """
+        Parameters
+        ----------
+        attribute : str
+            P-DESTRE attribute to train (see data.pdestre.A), selects the heads and the labels.
+        epochs : int
+            Number of epochs.
+        batchsize : int
+            Training batch size (the test batch size is twice as large).
+        weightdecay : float
+            Weight decay of AdamW (not applied to biases and 1-d parameters).
+        lr_start : float
+            Peak learning rate, reached after the warmup.
+        lr_end : float, optional
+            Final learning rate of the cosine annealing, must not exceed lr_start. The default is 5e-5.
+        warmup : int, optional
+            Number of iterations (batches) of the linear warmup. The default is 300.
+        tmode : N.Learning, optional
+            Training mode, i.e. which layers are trained. The default is N.Learning.Features.
+        """
+        assert lr_end <= lr_start, f"lr_end ({lr_end}) must not exceed lr_start ({lr_start})"
+
+        # hyperparameters
         self.epochs         = epochs
         self.batchsize      = batchsize
-        self.learningrate   = learningrate
         self.weightdecay    = weightdecay
+        self.lr_start       = lr_start
+        self.lr_end         = lr_end
+        self.warmup         = warmup
 
         # network construction parameters
         self.attribute      = attribute
@@ -153,13 +187,13 @@ class Parameters:
         Creates string like: mode_attr_e1-b10-l4m3-w5m4.
         This is used for creating names of models and plots.
         """
-        l = Parameters.ff(self.learningrate)
+        l = Parameters.ff(self.lr_start)
         w = Parameters.ff(self.weightdecay)
         hyper = f"e{self.epochs}-b{self.batchsize:02d}-l{l}-w{w}"
         return f"{self.tmode}_{self.attribute}_{hyper}"
 
     def __repr__(self):
-        l = Parameters.ff(self.learningrate)
+        l = Parameters.ff(self.lr_start)
         w = Parameters.ff(self.weightdecay)
         m = repr(self.tmode)
         return f"{m}, {self.attribute}, e={self.epochs}, b={self.batchsize}, l={l}, w={w}"
@@ -257,10 +291,31 @@ class SSDTrainer:
             else:
                 decay.append(param)
         mparams = [{'params': no_decay, 'weight_decay': 0.0}, {'params': decay}]
+
         p = self.parameters
-        # lr calculation from original project (1 GPU):
-        #lr = p.learningrate * (p.batchsize / 32)
-        self.optimizer = Adam(mparams, lr=p.learningrate, weight_decay=p.weightdecay)
+        self.optimizer = AdamW(mparams, lr=p.lr_start, weight_decay=p.weightdecay, fused=True)
+
+    def _init_scheduler(self):
+        """
+        Create the learning rate scheduler: linear warmup, followed by cosine annealing.
+
+        The learning rate rises linearly from lr_start/warmup to lr_start within the warmup iterations,
+        then it decreases along a half cosine to lr_end at the end of the training (one step per batch).
+        The warmup is limited to the total number of iterations, so lr_start is reached even for short trainings.
+        NOTE: NVIDIA's original project also uses a warmup of 300 iterations.
+        """
+        p = self.parameters
+        total = p.epochs * len(self.trainloader)
+        warmup = min(p.warmup, total)
+        end = p.lr_end / p.lr_start
+
+        def factor(step):
+            if step < warmup:
+                return (step + 1) / warmup
+            t = (step - warmup) / max(1, total - warmup)
+            return end + (1 - end) * 0.5 * (1 + math.cos(math.pi * t))
+
+        self.scheduler = LambdaLR(self.optimizer, factor)
 
     def _init_loaders(self):
         # leave 2 cores for the main process; process_cpu_count() respects the CPU affinity, may be None.
@@ -340,6 +395,7 @@ class SSDTrainer:
             self.optimizer.zero_grad()
             loss.backward()
             self.optimizer.step()
+            self.scheduler.step()
 
             it = iteration+1
             last = (b == batches)
@@ -347,7 +403,8 @@ class SSDTrainer:
             # only print status all nt batches and at the end of the epoch
             if (it % nt == 0) or last:
                 tl = loss.detach().cpu()
-                print(f"\tBatch {it:>6}:\tduration: {duration}, tloss: {tl.item():.02f}")
+                curr_lr = self.optimizer.param_groups[0]['lr']
+                print(f"\tBatch {it:>6}:\tduration: {duration}, tloss: {tl.item():.02f}, lr: {curr_lr:.1e}")
                 tlosses.append(tl)
                 tpoints.append(iteration)
 
@@ -370,6 +427,7 @@ class SSDTrainer:
         self._init_network()
         self._init_pipelines()
         self._init_optimizer()
+        self._init_scheduler()
 
         iteration = 0
         tlosses = []
