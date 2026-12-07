@@ -22,7 +22,7 @@ from modules import loss as L
 from modules import containers as CC
 from util.timing import Timer
 
-#import os
+import os
 import numpy as np
 
 import torch
@@ -263,13 +263,16 @@ class SSDTrainer:
         self.optimizer = Adam(mparams, lr=p.learningrate, weight_decay=p.weightdecay)
 
     def _init_loaders(self):
-        w = 2 #os.cpu_count()
+        # leave 2 cores for the main process; process_cpu_count() respects the CPU affinity, may be None.
+        wt = max(1, (os.process_cpu_count() or 1) - 2)
+        we = 4
         bstrain = self.parameters.batchsize
         bstest  = 2*bstrain
         # drop_last: batch norm layers in training mode need more than one value per channel,
         # the last additional block has 1x1 outputs, so a last batch of size 1 would fail.
-        self.trainloader = DataLoader(self.trainset, batch_size=bstrain, pin_memory=True, num_workers=w, drop_last=True)
-        self.testloader  = DataLoader(self.testset, batch_size=bstest, pin_memory=True, num_workers=w)
+        # persistent workers: no process recreation each epoch/evaluation (less overhead), at the cost of memory.
+        self.trainloader = DataLoader(self.trainset, batch_size=bstrain, pin_memory=True, num_workers=wt, drop_last=True, persistent_workers=True)
+        self.testloader  = DataLoader(self.testset, batch_size=bstest, pin_memory=True, num_workers=we, persistent_workers=True)
 
     def _test(self):
         """

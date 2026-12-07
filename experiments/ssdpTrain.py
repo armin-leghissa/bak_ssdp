@@ -5,7 +5,7 @@ Created on Sun Jul 10 22:12:23 2022
 Experimenting with ssd trainer.
 This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 """
-
+import torch
 
 import env
 
@@ -190,6 +190,7 @@ def checkDatasets():
     print(f"Testset  : {len(dtest)}")
 
 def trainSeries(params=params):
+    #torch.cuda.set_sync_debug_mode("warn")
     for p in params:
         trainTest(p)
 
