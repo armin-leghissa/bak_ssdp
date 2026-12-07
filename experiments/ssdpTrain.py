@@ -179,8 +179,10 @@ def trainTest(params=params[0]):
         xlab='batches',
         ylab='loss',
         title=f'{repr(p)}  ({trainer.duration})',
-        ylim=(2,12),
-        path=env.PLOT_ATTR/f"{p}.pdf"
+        ylim=(1,12),
+        path=env.PLOT_ATTR/f"{p}.pdf",
+        # non-blocking: the plot window opens in its own process, the next training run continues.
+        block=False,
     )
 
 def checkDatasets():

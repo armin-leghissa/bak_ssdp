@@ -9,6 +9,8 @@ This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 
 import constants as C
 
+import multiprocessing as mp
+
 import torch
 import numpy as np
 from torchvision import transforms as T
@@ -134,7 +136,42 @@ def plotBBoxesGT(image, boxes, classes=None, confidences=None, labels=None):
     plotBBoxes(image, boxes, classes, confidences, labels)
 
 
-def plotValues(xs, *ys, xlab=None, ylab=None, title=None, ylim=None, path=None):
+def _drawValues(xs, *ys, xlab=None, ylab=None, title=None, ylim=None):
+    """
+    Draw an arbitrary number of graphs on one diagram, see plotValues().
+
+    Returns
+    -------
+    matplotlib.figure.Figure
+        The drawn figure.
+    """
+    fig, ax = plot.subplots()
+    for y, l in ys:
+        # handle format (array, label)
+        if isinstance(y, np.ndarray):
+            ax.plot(xs, y, label=l)
+        # handle format ((array, array), label)
+        elif isinstance(y, tuple):
+            yxs, yys = y
+            ax.plot(yxs, yys, label=l)
+    if xlab: ax.set_xlabel(xlab)
+    if ylab: ax.set_ylabel(ylab)
+    if title:
+        ax.set_title(title)
+        fig.canvas.manager.set_window_title(title)
+    if ylim: ax.set_ylim(*ylim)
+    ax.legend(loc='upper right')
+    ax.grid()
+    return fig
+
+
+def _showValues(xs, *ys, **kwargs):
+    # process target for plotValues(block=False): draw again and show (blocks this process only).
+    _drawValues(xs, *ys, **kwargs)
+    plot.show()
+
+
+def plotValues(xs, *ys, xlab=None, ylab=None, title=None, ylim=None, path=None, block=True):
     """
     Generic plot arbitrary number of graphs on one diagram.
 
@@ -152,24 +189,28 @@ def plotValues(xs, *ys, xlab=None, ylab=None, title=None, ylim=None, path=None):
         Main title. The default is None.
     ylim : Tuple[int, int], optional
         Limits for the y-axis. The default is None.
+    path : pathlib.Path or str, optional
+        File for saving the plot (e.g. pdf), saved before showing. The default is None.
+    block : bool, optional
+        True: show the plot in this process and block until its window is closed.
+        False: show the plot in a separate process and return immediately; the window stays fully
+        interactive, the caller continues (e.g. with the next training run). The process is not
+        daemonic, so the calling script waits for its windows to be closed when it exits.
+        The default is True.
+
+    NOTE: with block=False the new process is started with the default start method (forkserver since
+    Python 3.14): the arguments are pickled and the caller's main module is imported again,
+    so its actual work must be guarded by `if __name__ == "__main__"`.
     """
-    fig, ax = plot.subplots()
-    for y, l in ys:
-        # handle format (array, label)
-        if isinstance(y, np.ndarray):
-            plot.plot(xs, y, label=l)
-        # handle format ((array, array), label)
-        elif isinstance(y, tuple):
-            yxs, yys = y
-            plot.plot(yxs, yys, label=l)
-    if xlab: ax.set_xlabel(xlab)
-    if ylab: ax.set_ylabel(ylab)
-    if title: ax.set_title(title)
-    if ylim: plot.ylim(*ylim)
-    plot.legend(loc='upper right')
-    plot.grid()
-    if path: plot.savefig(path)
-    plot.show()
+    kwargs = dict(xlab=xlab, ylab=ylab, title=title, ylim=ylim)
+    fig = _drawValues(xs, *ys, **kwargs)
+    if path: fig.savefig(path)
+
+    if block:
+        plot.show()
+    else:
+        plot.close(fig)
+        mp.Process(target=_showValues, args=(xs, *ys), kwargs=kwargs).start()
 
 
 def plotTrainStats(xs, stats, labels=None, title=None, inline=False):

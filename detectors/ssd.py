@@ -354,6 +354,7 @@ class SSDTrainer:
                 print(f"\t\t\t\t\tduration: {ed}, eloss: {el.item():.02f}")
                 elosses.append(el)
                 epoints.append(iteration)
+                duration.begin()
 
             iteration += 1
 
