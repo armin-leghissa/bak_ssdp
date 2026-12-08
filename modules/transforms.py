@@ -17,19 +17,22 @@ from torchvision import transforms as T
 from torchvision.transforms import functional as F
 
 
-class RandomGaussianNoise(nn.Module):
+class RandomNoiseBlend(nn.Module):
     """
-    Augmentation transformation which applies gaussian noise on given tensor.
-    Application is conventional (alpha) blending, where factor=0 means no noise and factor=1 means noise only.
+    Augmentation transformation which randomly blends the given tensor with uniform noise.
+    With probability p: x*(1-f) + U(0,1)*f, with a random blending weight f in [0, factor).
+    The noise is uniformly distributed in [0,1) (not gaussian, not zero-mean), so the blending
+    also pulls the image towards medium gray, i.e. it reduces the contrast.
     """
     def __init__(self, factor=0.1, p=0.5):
         """
-        Creates transform providing a noise factor.
-
         Parameters
         ----------
         factor : float, optional
-            Value in range [0.0, 1.0]. The default is 0.1.
+            Maximum blending weight in range [0.0, 1.0]: 0 means no noise, 1 means up to noise only.
+            The default is 0.1.
+        p : float, optional
+            Probability of applying the noise. The default is 0.5.
         """
         super().__init__()
         self.factor = factor
@@ -42,7 +45,7 @@ class RandomGaussianNoise(nn.Module):
         return x
 
     def __repr__(self):
-        return  f'{self.__class__.__name__}(factor={self.factor})'
+        return  f'{self.__class__.__name__}(factor={self.factor}, p={self.p})'
 
 
 class FloatImage(nn.Module):
@@ -56,7 +59,7 @@ class FloatImage(nn.Module):
 
     def forward(self, x):
         if x.dtype == torch.uint8:
-            x = x.to(dtype=torch.float, device=self.device)/256
+            x = x.to(dtype=torch.float, device=self.device)/255
         else:
             x = x.to(dtype=torch.float, device=self.device)
 
@@ -86,7 +89,7 @@ class SSDFloatImage(nn.Module):
 class SSDCenterRandCrop(nn.Module):
     """
     Randomly crops a quadratic cutout around the center of the input image.
-    The size and the position of the crop area are normally distributed arond the defined start position.
+    The size and the position of the crop area are normally distributed around the defined start position.
     The module tries up to imax times to catch any objects within the crop area.
     """
 
@@ -187,6 +190,7 @@ class TargetPadding(nn.Module):
     """
     Zero padding of input tensors to given max.
     This is needed for batching.
+    NOTE: more than max_num boxes raise a RuntimeError (P-DESTRE: up to 47 per frame, crops keep fewer).
     """
     def __init__(self, max_num=40):
         super().__init__()
@@ -251,7 +255,7 @@ def labelSelection(getlabels):
     nn.Module or None
         Label selection module, None for keeping all attributes.
     """
-    return (LabelEncodeSimple(getlabels) if isinstance(getlabels, int) else getlabels)
+    return LabelEncodeSimple(getlabels) if isinstance(getlabels, int) else getlabels
 
 
 class SSDInfDataPreprocess(nn.Module):
@@ -260,9 +264,10 @@ class SSDInfDataPreprocess(nn.Module):
     Performs the minimum required transforms crop and resize, no padding.
     getlabels selects the attribute (module or attribute index); None keeps the labels of all attributes.
     """
-    def __init__(self, size=(300,300), getlabels=None, crop=SSDCenterRandCrop()):
+    def __init__(self, size=(300,300), getlabels=None, crop=None):
         super().__init__()
-        self.crop = crop
+        # own default instance (a default argument instance would be shared by all instances)
+        self.crop = crop if crop is not None else SSDCenterRandCrop()
         self.resize = T.Resize(size, antialias=True)
         self.getlabels = labelSelection(getlabels)
 
@@ -281,9 +286,10 @@ class SSDTrainEvalDataPreprocess(nn.Module):
     getlabels selects the attribute (module or attribute index); None keeps the labels of all attributes.
     NOTE: for SSDTrainer keep getlabels=None, the trainer selects the attribute of the training parameters.
     """
-    def __init__(self, size=(300,300), getlabels=None, crop=SSDCenterRandCrop()):
+    def __init__(self, size=(300,300), getlabels=None, crop=None):
         super().__init__()
-        self.crop = crop
+        # own default instance (a default argument instance would be shared by all instances)
+        self.crop = crop if crop is not None else SSDCenterRandCrop()
         self.resize = T.Resize(size, antialias=True)
         self.getlabels = labelSelection(getlabels)
         self.padding = TargetPadding()
@@ -328,7 +334,7 @@ class SSDTrainPP(nn.Module):
         self.mirror = SSDRandomMirror(p=0.5)
         # parameters taken from NVIDIA's SSDv1.1 project
         self.jitter = T.ColorJitter(brightness=0.125, contrast=0.5, saturation=0.5, hue=0.05)
-        self.noise = RandomGaussianNoise(factor=0.2, p=0.5)
+        self.noise = RandomNoiseBlend(factor=0.2, p=0.5)
         self.normalize=T.Normalize(mean=C.NORM_MEAN, std=C.NORM_STD)
 
     def forward(self, x:Tuple[Tensor, Tensor, Tensor]):

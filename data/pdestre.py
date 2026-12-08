@@ -140,8 +140,8 @@ class L:
 
 
 class M:
-    Training=0,
-    Testing=1,
+    Training=0
+    Testing=1
     Complete=2
 
 
