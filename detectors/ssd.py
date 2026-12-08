@@ -366,9 +366,9 @@ class SSDTrainer:
         Returns
         -------
         tlosses : list of torch.Tensor
-            Recorded training losses.
-        tpoints : list of int
-            Global iterations of the recorded training losses.
+            Recorded training losses: mean loss of all batches since the previous record, on the GPU.
+        tpoints : list of float
+            Global iterations of the recorded training losses: centers of the averaged intervals.
         elosses : list of torch.Tensor
             Recorded evaluation losses.
         epoints : list of int
@@ -385,8 +385,11 @@ class SSDTrainer:
         batches = len(self.trainloader)
 
         # iterations for train and evaluation loss
-        #10*(32/self.parameters.batchsize)
         nt, ne = self.granularity
+
+        # sum of the training losses since the last record, kept on the GPU (no synchronization per batch)
+        tsum = torch.zeros((), device='cuda')
+        tnum = 0
 
         setTrainMode(self.trainpipeline)
         # b: 1-based batch index within this epoch, it: 1-based global iteration
@@ -399,14 +402,19 @@ class SSDTrainer:
 
             it = iteration+1
             last = (b == batches)
+            tsum += loss.detach()
+            tnum += 1
 
-            # only print status all nt batches and at the end of the epoch
+            # only record and print status all nt batches and at the end of the epoch
             if (it % nt == 0) or last:
-                tl = loss.detach().cpu()
+                tl = tsum / tnum
                 curr_lr = self.optimizer.param_groups[0]['lr']
+                # NOTE: item() synchronizes, but only once per record.
                 print(f"\tBatch {it:>6}:\tduration: {duration}, tloss: {tl.item():.02f}, lr: {curr_lr:.1e}")
                 tlosses.append(tl)
-                tpoints.append(iteration)
+                tpoints.append(iteration - (tnum-1)/2)
+                tsum.zero_()
+                tnum = 0
 
             # only test all ne batches to shorten training time, but at the start and end of the epoch
             if (it % ne == 0) or last or (it == 1):
@@ -456,15 +464,11 @@ class SSDTrainer:
         self.save()
 
         # finally construct plot data
-        tlosses = torch.tensor(tlosses).numpy()
+        tlosses = torch.stack(tlosses).cpu().numpy()
         elosses = torch.tensor(elosses).numpy()
         epoints = torch.tensor(epoints).numpy()
-
-        # construct an approximation graph for training losses
         xs = np.array(tpoints)
-        poly = np.polyfit(xs, tlosses, 5)
-        tapprox = np.poly1d(poly)(xs)
-        return xs, tlosses, tapprox, epoints, elosses
+        return xs, tlosses, epoints, elosses
 
     def save(self):
         model = {

@@ -121,22 +121,20 @@ trainer = SSDTrainer(
 )
 
 def trainTest(params=params[0]):
-    xs, tlosses, tapprox, epoints, elosses = trainer.train(params)
+    xs, tlosses, epoints, elosses = trainer.train(params)
 
-    # final evaluation loss: min of last 3 elosses to remove outliers:
-    eloss = np.min(elosses[-3:])
-    nb = len(trainer.trainloader)
+    # final evaluation loss: median of the last 3 elosses (robust against one outlier, unbiased)
+    eloss = np.median(elosses[-3:])
     p = trainer.parameters
 
     plotValues(
         xs,
-        (tlosses,f'train {p.epochs}x{nb}@{p.batchsize:02d}'),
-        (tapprox, 'train approx.'),
+        (tlosses, f'train loss={tlosses[-1]:.2f}'),
         ((epoints, elosses), f'eval loss={eloss:.2f}'),
         xlab='batches',
         ylab='loss',
         title=f'{repr(p)}  ({trainer.duration})',
-        ylim=(1,12),
+        ylim=(1.5,5),
         path=env.PLOT_ATTR/f"{p}.pdf",
         # non-blocking: the plot window opens in its own process, the next training run continues.
         block=False,
