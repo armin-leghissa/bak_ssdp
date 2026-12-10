@@ -182,7 +182,7 @@ class FilterNMS2(nn.Module):
         score_treshold : float, optional
             Minimum class confidence of a candidate box. The default is 0.05.
         topk : int, optional
-            Maximum number of candidate boxes (highest confidences) passed to NMS. The default is 200.
+            Maximum number of candidate boxes (highest confidences) per image passed to NMS. The default is 200.
         classwise : bool, optional
             True: suppress only boxes of the same class (as NVIDIA's original), so one object may be
             framed several times with different labels.
@@ -225,25 +225,19 @@ class FilterNMS2(nn.Module):
         B, P = boxes.shape[:2]
         C = (confs.shape[-1] - 1)
 
-        # create indices for batched representation and flatten input tensors
-        indices = t.arange(B*C, dtype=t.int32, device=boxes.device).view(B,C)
-        indices = indices.unsqueeze(1).expand(-1, P, -1).reshape(-1)
-        boxes = boxes.unsqueeze(2).expand(-1, -1, C, -1).reshape(-1, 4)
-        # ignore the background score
-        confs = confs[:,:,1:].reshape(-1)
+        # top-k filtering per image over all (prior, class) candidates, ignoring the background score
+        confs, idx = confs[:,:,1:].reshape(B, P*C).topk(min(self.topk, P*C), dim=1)
+        prior = t.div(idx, C, rounding_mode='trunc')
+        boxes = boxes.gather(1, prior.unsqueeze(-1).expand(-1, -1, 4)).reshape(-1, 4)
+        # indices for batched representation: image*C + class
+        indices = (idx % C + C*t.arange(B, device=boxes.device).unsqueeze(1)).reshape(-1)
+        confs = confs.reshape(-1)
 
         # score filtering
         mask = confs > self.score_treshold
         boxes = boxes[mask]
         confs = confs[mask]
         indices = indices[mask]
-
-        # top-k filtering if applicable
-        if len(boxes) > self.topk:
-            confs, idx = t.sort(confs, descending=True)
-            confs = confs[:self.topk]
-            boxes = boxes[idx][:self.topk]
-            indices = indices[idx][:self.topk]
 
         # finally apply batched nms from torchvision: groups are (image, class) or images only.
         groups = indices if self.classwise else t.div(indices, C, rounding_mode='trunc')
