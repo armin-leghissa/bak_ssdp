@@ -46,7 +46,7 @@ datapp = C.Sequential(
 
 extractor = dict(
     filter=D.SingleLabelNMS(iou_treshold=0.3, score_treshold=0.05, topk=400),
-    postprocess=D.PostProcess(topk=0, minprob=0.15)
+    postprocess=D.PostProcess(minprob=0.15)
 )
 
 # ssdp detector for analyzing

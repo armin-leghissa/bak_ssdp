@@ -12,6 +12,8 @@ from typing import Tuple
 import torch as t
 from torch import nn, Tensor
 
+from modules.decoding import rankPerImage
+
 
 def boxIoUBatched(a:Tensor, b:Tensor):
     """
@@ -153,16 +155,10 @@ class DetectionMetrics(nn.Module):
         self.confusion.zero_()
 
     def _pad(self, boxes:Tensor, labels:Tensor, confs:Tensor, bidx:Tensor, B:int):
-        """Scatter the flat detections (sorted by descending confidence) into BxD tensors, ranked per image."""
+        """Scatter the flat detections into BxD tensors, ranked per image by descending confidence."""
         D = self.maxdet
-        # stable sort by image keeps the descending confidence order within each image
-        bidx, order = bidx.sort(stable=True)
-        boxes, labels, confs = boxes[order], labels[order], confs[order]
-        counts = t.bincount(bidx, minlength=B)
-        starts = counts.cumsum(0) - counts
-        rank = t.arange(len(bidx), device=bidx.device) - starts[bidx]
         # rank < D holds by maxdet of the filter, clamp only guards the indexing
-        pos = bidx * D + rank.clamp(max=D-1)
+        pos = bidx * D + rankPerImage(bidx, confs).clamp(max=D-1)
 
         pboxes = t.zeros((B*D, 4), dtype=boxes.dtype, device=boxes.device).index_copy_(0, pos, boxes)
         plabels = t.zeros(B*D, dtype=t.int64, device=boxes.device).index_copy_(0, pos, labels.long())

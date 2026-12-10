@@ -166,6 +166,41 @@ class FilterNMS1(nn.Module):
             return t.cat(bboxes_out, dim=0), t.cat(labels_out, dim=0), t.cat(scores_out, dim=0)
 
 
+def rankPerImage(batchidx:t.Tensor, confs:t.Tensor):
+    """Rank of each detection within its image by descending confidence (0 = highest), in input order."""
+    order = confs.sort(descending=True, stable=True)[1]
+    order = order[batchidx[order].sort(stable=True)[1]]
+    # sorted by image, then by descending confidence: rank = position - start of the image group
+    sbidx = batchidx[order]
+    rank = t.arange(len(order), device=confs.device) - t.searchsorted(sbidx, sbidx)
+    return t.empty_like(order).scatter_(0, order, rank)
+
+
+class TopKPerImage(nn.Module):
+    """
+    Keep the k detections with the highest confidences per image, e.g. after NMS.
+    """
+    def __init__(self, k:int):
+        super().__init__()
+        self.k = k
+
+    def forward(self, x:Tuple[t.Tensor, t.Tensor, t.Tensor, t.Tensor]):
+        """
+        Parameters
+        ----------
+        x : Tuple[t.Tensor, t.Tensor, t.Tensor, t.Tensor]
+            Boxes Nx4, labels N, confidences N and batch indices N, in any order.
+
+        Returns
+        -------
+        Tuple[t.Tensor, t.Tensor, t.Tensor, t.Tensor]
+            The same, at most k per image, in input order.
+        """
+        boxes, labels, confs, bidx = x
+        mask = rankPerImage(bidx, confs) < self.k
+        return boxes[mask], labels[mask], confs[mask], bidx[mask]
+
+
 class MultiLabelNMS(nn.Module):
     """
     NMS filter as NVIDIA's original (SSD300 v1.1, COCO), without loops and batch compatible by utilizing
@@ -198,7 +233,7 @@ class MultiLabelNMS(nn.Module):
         self.iou_treshold = iou_treshold
         self.score_treshold = score_treshold
         self.topk = topk
-        self.max_output = max_output
+        self.limit = TopKPerImage(max_output)
         self.classwise = classwise
         # maximum number of detections per image
         self.maxdet = max_output
@@ -250,18 +285,9 @@ class MultiLabelNMS(nn.Module):
         # The kept indices are sorted by descending confidence.
         groups = indices if self.classwise else t.div(indices, C, rounding_mode='trunc')
         keep = O.batched_nms(boxes, confs, groups, self.iou_treshold)
-        boxes = boxes[keep]
-        confs = confs[keep]
         indices = indices[keep]
-        batchidx = t.div(indices, C, rounding_mode='trunc')
-
-        # max_output per image: rank within the image (stable sort keeps the confidence order)
-        sbidx, order = batchidx.sort(stable=True)
-        counts = t.bincount(batchidx, minlength=B)
-        starts = counts.cumsum(0) - counts
-        rank = t.empty_like(order).scatter_(0, order, t.arange(len(order), device=boxes.device) - starts[sbidx])
-        mask = rank < self.max_output
-        return boxes[mask], indices[mask] % C, confs[mask], batchidx[mask]
+        # max_output per image
+        return self.limit((boxes[keep], indices % C, confs[keep], t.div(indices, C, rounding_mode='trunc')))
 
 
 class SingleLabelNMS(nn.Module):
@@ -346,10 +372,10 @@ class SingleLabelNMS(nn.Module):
 class PostProcess(nn.Module):
     """
     Final processing (filtering and format conversion) for poductive usage.
+    The number of detections per image is limited by the NMS (max_output) or TopKPerImage.
     """
-    def __init__(self, imsize=300, topk=0, minprob=0.35):
+    def __init__(self, imsize=300, minprob=0.35):
         super().__init__()
-        self.topk = topk
         self.minprob = minprob
         self.imsize = imsize
 
@@ -377,13 +403,6 @@ class PostProcess(nn.Module):
             Batch index for the (box, label, conf) triplet, N.
         """
         boxes, labels, confs, bidx = x
-        if self.topk > 0:
-            confs, order = confs.sort(dim=0)
-            confs = confs[-self.topk:]
-            boxes = boxes[order][-self.topk:]
-            labels = labels[order][-self.topk:]
-            bidx = bidx[order][-self.topk:]
-
         mask = confs >= self.minprob
         boxes = boxes[mask, :]
         labels = labels[mask]
