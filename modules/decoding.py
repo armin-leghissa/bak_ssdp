@@ -371,12 +371,11 @@ class SingleLabelNMS(nn.Module):
 
 class PostProcess(nn.Module):
     """
-    Final processing (filtering and format conversion) for poductive usage.
-    The number of detections per image is limited by the NMS (max_output) or TopKPerImage.
+    Final format conversion for productive usage: absolute xywh boxes.
+    The detections are filtered by the NMS (score_treshold, max_output) or TopKPerImage.
     """
-    def __init__(self, imsize=300, minprob=0.35):
+    def __init__(self, imsize=300):
         super().__init__()
-        self.minprob = minprob
         self.imsize = imsize
 
     def forward(self, x:Tuple[t.Tensor, t.Tensor, t.Tensor, t.Tensor]):
@@ -403,12 +402,6 @@ class PostProcess(nn.Module):
             Batch index for the (box, label, conf) triplet, N.
         """
         boxes, labels, confs, bidx = x
-        mask = confs >= self.minprob
-        boxes = boxes[mask, :]
-        labels = labels[mask]
-        confs = confs[mask]
-        bidx = bidx[mask]
-
         # convert to xywh and make absolute
         boxes[:,2:] -= boxes[:,:2]
         boxes *= self.imsize
