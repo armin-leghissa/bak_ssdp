@@ -136,9 +136,21 @@ def plotBBoxesGT(image, boxes, classes=None, confidences=None, labels=None):
     plotBBoxes(image, boxes, classes, confidences, labels)
 
 
-def _drawValues(xs, *ys, xlab=None, ylab=None, title=None, ylim=None):
+def _drawGraphs(ax, xs, ys, first=0, **kwargs):
+    """Draw graphs of format (array, label) or ((array, array), label), colors continued from index first."""
+    for i, (y, l) in enumerate(ys, start=first):
+        # handle format (array, label)
+        if isinstance(y, np.ndarray):
+            ax.plot(xs, y, label=l, color=f'C{i}', **kwargs)
+        # handle format ((array, array), label)
+        elif isinstance(y, tuple):
+            yxs, yys = y
+            ax.plot(yxs, yys, label=l, color=f'C{i}', **kwargs)
+
+
+def _drawValues(xs, *ys, xlab=None, ylab=None, title=None, ylim=None, y2=None, y2lab=None, y2lim=None):
     """
-    Draw an arbitrary number of graphs on one diagram, see plotValues().
+    Draw an arbitrary number of graphs on one diagram, optionally with a secondary y-axis, see plotValues().
 
     Returns
     -------
@@ -146,22 +158,27 @@ def _drawValues(xs, *ys, xlab=None, ylab=None, title=None, ylim=None):
         The drawn figure.
     """
     fig, ax = plot.subplots()
-    for y, l in ys:
-        # handle format (array, label)
-        if isinstance(y, np.ndarray):
-            ax.plot(xs, y, label=l)
-        # handle format ((array, array), label)
-        elif isinstance(y, tuple):
-            yxs, yys = y
-            ax.plot(yxs, yys, label=l)
+    _drawGraphs(ax, xs, ys)
     if xlab: ax.set_xlabel(xlab)
     if ylab: ax.set_ylabel(ylab)
     if title:
         ax.set_title(title)
         fig.canvas.manager.set_window_title(title)
     if ylim: ax.set_ylim(*ylim)
-    ax.legend(loc='upper right')
     ax.grid()
+
+    handles, labels = ax.get_legend_handles_labels()
+    if y2:
+        # secondary axis on the right, dashed graphs, one common legend
+        ax2 = ax.twinx()
+        _drawGraphs(ax2, xs, y2, first=len(ys), linestyle='--')
+        if y2lab: ax2.set_ylabel(y2lab)
+        if y2lim: ax2.set_ylim(*y2lim)
+        h2, l2 = ax2.get_legend_handles_labels()
+        handles, labels = handles + h2, labels + l2
+        ax2.legend(handles, labels, loc='upper right')
+    else:
+        ax.legend(handles, labels, loc='upper right')
     return fig
 
 
@@ -171,7 +188,8 @@ def _showValues(xs, *ys, **kwargs):
     plot.show()
 
 
-def plotValues(xs, *ys, xlab=None, ylab=None, title=None, ylim=None, path=None, block=True):
+def plotValues(xs, *ys, xlab=None, ylab=None, title=None, ylim=None, y2=None, y2lab=None, y2lim=None,
+               path=None, block=True):
     """
     Generic plot arbitrary number of graphs on one diagram.
 
@@ -189,6 +207,13 @@ def plotValues(xs, *ys, xlab=None, ylab=None, title=None, ylim=None, path=None, 
         Main title. The default is None.
     ylim : Tuple[int, int], optional
         Limits for the y-axis. The default is None.
+    y2 : list, optional
+        Tuples of graph values and labels (as ys) for a secondary y-axis on the right, drawn dashed.
+        The default is None.
+    y2lab : str, optional
+        Label for the secondary y-axis. The default is None.
+    y2lim : Tuple[float, float], optional
+        Limits for the secondary y-axis. The default is None.
     path : pathlib.Path or str, optional
         File for saving the plot (e.g. pdf), saved before showing. The default is None.
     block : bool, optional
@@ -202,7 +227,7 @@ def plotValues(xs, *ys, xlab=None, ylab=None, title=None, ylim=None, path=None, 
     Python 3.14): the arguments are pickled and the caller's main module is imported again,
     so its actual work must be guarded by `if __name__ == "__main__"`.
     """
-    kwargs = dict(xlab=xlab, ylab=ylab, title=title, ylim=ylim)
+    kwargs = dict(xlab=xlab, ylab=ylab, title=title, ylim=ylim, y2=y2, y2lab=y2lab, y2lim=y2lim)
     fig = _drawValues(xs, *ys, **kwargs)
     if path: fig.savefig(path)
 

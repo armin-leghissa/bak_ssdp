@@ -47,3 +47,29 @@ class SSDPipeline(nn.Module):
 
         loss = self.lossfn(plocs, pscores, tlocs, tscores)
         return loss
+
+
+class SSDEvalPipeline(SSDPipeline):
+    """
+    Pipeline module for evaluation: as SSDPipeline, additionally the predictions and the ground truth
+    are passed to a metric module (side branch), which accumulates its results, see metrics.DetectionMetrics.
+    """
+    def __init__(self, preprocess, encode, network, lossfn, metric):
+        super().__init__(preprocess, encode, network, lossfn)
+        self.metric = metric
+
+    def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
+        with t.no_grad():
+            frames, boxes, classes = self.preprocess(x)
+
+        plocs, pscores = self.network(frames)
+
+        with t.no_grad():
+            tlocs, tscores = self.encode(boxes, classes)
+
+        loss = self.lossfn(plocs, pscores, tlocs, tscores)
+
+        # NOTE: after the loss, the metric decodes the box predictions in-place.
+        with t.no_grad():
+            self.metric((plocs, pscores), (boxes, classes))
+        return loss

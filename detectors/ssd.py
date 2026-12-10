@@ -19,6 +19,7 @@ from modules import decoding as D
 from modules import encoding as E
 from modules import transforms as TT
 from modules import loss as L
+from modules import metrics as MT
 from modules import containers as CC
 from util.timing import Timer
 
@@ -258,11 +259,19 @@ class SSDTrainer:
             self.network,
             L.SSDLoss()
         )
-        evalpipeline = CC.SSDPipeline(
+        # metrics of the deployed output: NMS across classes (IoU as in ssdp301), low score treshold (complete PR curve)
+        metric = MT.DetectionMetrics(
+            D.BBoxDecode(defaultboxes.xywh(**config.SSD300_PDESTRE)),
+            D.FilterNMS2(iou_treshold=0.3, score_treshold=0.01, topk=200),
+            classes=len(self.labels),
+            capacity=len(self.testset),
+        )
+        evalpipeline = CC.SSDEvalPipeline(
             TT.SSDEvalPP(getlabels=attribute),
             E.SSDEncoding0(priors),
             self.network,
-            L.SSDLoss()
+            L.SSDLoss(),
+            metric
         )
 
         # NOTE: both pipelines share the network, so train/eval mode is set right
@@ -340,6 +349,8 @@ class SSDTrainer:
         -------
         loss : torch.Tensor
             Median of the batch losses.
+        metrics : torch.Tensor
+            mAP@0.5, person AP@0.5 and balanced attribute accuracy, on the GPU, see DetectionMetrics.
         duration : Timer
             Duration of the test run.
         """
@@ -347,12 +358,14 @@ class SSDTrainer:
         losses = []
 
         self.evalpipeline.eval()
+        self.evalpipeline.metric.reset()
         with torch.no_grad():
             for fbc in self.testloader:
                 losses.append(self.evalpipeline(fbc))
+            metrics, _, _ = self.evalpipeline.metric.compute()
         setTrainMode(self.trainpipeline)
 
-        return torch.stack(losses).median().cpu(), duration
+        return torch.stack(losses).median().cpu(), metrics, duration
 
     def _train_epoch(self, iteration):
         """
@@ -371,6 +384,8 @@ class SSDTrainer:
             Global iterations of the recorded training losses: centers of the averaged intervals.
         elosses : list of torch.Tensor
             Recorded evaluation losses.
+        emetrics : list of torch.Tensor
+            Recorded evaluation metrics (mAP@0.5, person AP@0.5, balanced attribute accuracy), on the GPU.
         epoints : list of int
             Global iterations of the recorded evaluation losses.
         iteration : int
@@ -380,6 +395,7 @@ class SSDTrainer:
         tlosses = []
         tpoints = []
         elosses = []
+        emetrics = []
         epoints = []
         data    = iter(self.trainloader)
         batches = len(self.trainloader)
@@ -418,15 +434,17 @@ class SSDTrainer:
 
             # only test all ne batches to shorten training time, but at the start and end of the epoch
             if (it % ne == 0) or last or (it == 1):
-                el, ed = self._test()
-                print(f"\t\t\t\t\tduration: {ed}, eloss: {el.item():.02f}")
+                el, em, ed = self._test()
+                mAP, pap, bacc = em.tolist()
+                print(f"\t\t\t\t\tduration: {ed}, eloss: {el.item():.02f}, mAP: {mAP:.3f}, pAP: {pap:.3f}, bacc: {bacc:.3f}")
                 elosses.append(el)
+                emetrics.append(em)
                 epoints.append(iteration)
                 duration.begin()
 
             iteration += 1
 
-        return tlosses, tpoints, elosses, epoints, iteration
+        return tlosses, tpoints, elosses, emetrics, epoints, iteration
 
     def train(self, parameters:Parameters):
         self.parameters = p = parameters
@@ -441,6 +459,7 @@ class SSDTrainer:
         tlosses = []
         tpoints = []
         elosses = []
+        emetrics = []
         epoints = []
         duration = Timer(millis=False)
         duration_complete = Timer(millis=False)
@@ -452,11 +471,12 @@ class SSDTrainer:
 
         for epoch in range(0, p.epochs):
             duration.begin()
-            tl, tp, el, ep, iteration = self._train_epoch(iteration)
+            tl, tp, el, em, ep, iteration = self._train_epoch(iteration)
             print(f"Epoch {epoch:>6}: duration: {duration}, loss: {tl[-1]:.02f}")
             tlosses.extend(tl)
             tpoints.extend(tp)
             elosses.extend(el)
+            emetrics.extend(em)
             epoints.extend(ep)
 
         # finalize and save
@@ -466,9 +486,10 @@ class SSDTrainer:
         # finally construct plot data
         tlosses = torch.stack(tlosses).cpu().numpy()
         elosses = torch.tensor(elosses).numpy()
+        emetrics = torch.stack(emetrics).cpu().numpy()
         epoints = torch.tensor(epoints).numpy()
         xs = np.array(tpoints)
-        return xs, tlosses, epoints, elosses
+        return xs, tlosses, epoints, elosses, emetrics
 
     def save(self):
         model = {

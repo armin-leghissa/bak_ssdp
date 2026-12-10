@@ -121,10 +121,11 @@ trainer = SSDTrainer(
 )
 
 def trainTest(params=params[0]):
-    xs, tlosses, epoints, elosses = trainer.train(params)
+    xs, tlosses, epoints, elosses, emetrics = trainer.train(params)
 
-    # final evaluation loss: median of the last 3 elosses (robust against one outlier, unbiased)
+    # final evaluation values: median of the last 3 evaluations (robust against one outlier, unbiased)
     eloss = np.median(elosses[-3:])
+    mAP, pap, bacc = np.median(emetrics[-3:], axis=0)
     p = trainer.parameters
 
     plotValues(
@@ -135,6 +136,13 @@ def trainTest(params=params[0]):
         ylab='loss',
         title=f'{repr(p)}  ({trainer.duration})',
         ylim=(1.5,5),
+        y2=[
+            ((epoints, emetrics[:, 0]), f'mAP@0.5={mAP:.3f}'),
+            ((epoints, emetrics[:, 1]), f'person AP@0.5={pap:.3f}'),
+            ((epoints, emetrics[:, 2]), f'attribute bal. acc.={bacc:.3f}'),
+        ],
+        y2lab='AP / accuracy',
+        y2lim=(0, 1),
         path=env.PLOT_ATTR/f"{p}.pdf",
         # non-blocking: the plot window opens in its own process, the next training run continues.
         block=False,
