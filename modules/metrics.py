@@ -112,7 +112,7 @@ class DetectionMetrics(nn.Module):
         decode : nn.Module
             Box decoding, e.g. decoding.BBoxDecode.
         filter : nn.Module
-            NMS filter with batch indices, e.g. decoding.FilterNMS2 (topk per image bounds the detections).
+            NMS filter with batch indices and maxdet (maximum detections per image), e.g. decoding.SingleLabelNMS.
         classes : int
             Number of classes, background excluded.
         capacity : int
@@ -131,8 +131,8 @@ class DetectionMetrics(nn.Module):
         self.iou_treshold = iou_treshold
         self.minprob = minprob
         self.points = points
-        # NOTE: topk of the filter bounds the detections per image, it fixes the number of slots per image.
-        self.maxdet = int(filter.topk)
+        # NOTE: maxdet of the filter bounds the detections per image, it fixes the number of slots per image.
+        self.maxdet = int(filter.maxdet)
 
         # detection slots: maxdet per image; count: used slots (host side, known without synchronization)
         N = capacity * self.maxdet
@@ -161,7 +161,7 @@ class DetectionMetrics(nn.Module):
         counts = t.bincount(bidx, minlength=B)
         starts = counts.cumsum(0) - counts
         rank = t.arange(len(bidx), device=bidx.device) - starts[bidx]
-        # rank < D holds by the per image topk of the filter, clamp only guards the indexing
+        # rank < D holds by maxdet of the filter, clamp only guards the indexing
         pos = bidx * D + rank.clamp(max=D-1)
 
         pboxes = t.zeros((B*D, 4), dtype=boxes.dtype, device=boxes.device).index_copy_(0, pos, boxes)

@@ -166,13 +166,13 @@ class FilterNMS1(nn.Module):
             return t.cat(bboxes_out, dim=0), t.cat(labels_out, dim=0), t.cat(scores_out, dim=0)
 
 
-class FilterNMS2(nn.Module):
+class MultiLabelNMS(nn.Module):
     """
-    NMS filter without loops and batch compatible by utilizing batched_nms from torchvision.
-    Uses same parameters as original implementation.
+    NMS filter as NVIDIA's original (SSD300 v1.1, COCO), without loops and batch compatible by utilizing
+    batched_nms from torchvision. Every prior yields one candidate per class (multi-label).
     Inspired by: https://github.com/etienne87/torch_object_rnn/blob/master/core/anchors.py
     """
-    def __init__(self, iou_treshold=0.5, score_treshold=0.05, topk=200, classwise=False):
+    def __init__(self, iou_treshold=0.5, score_treshold=0.05, topk=200, max_output=200, classwise=True):
         """
         Parameters
         ----------
@@ -182,19 +182,26 @@ class FilterNMS2(nn.Module):
         score_treshold : float, optional
             Minimum class confidence of a candidate box. The default is 0.05.
         topk : int, optional
-            Maximum number of candidate boxes (highest confidences) per image passed to NMS. The default is 200.
+            Maximum number of candidate boxes (highest confidences) per image and class passed to NMS.
+            The default is 200.
+        max_output : int, optional
+            Maximum number of detections (highest confidences) per image after NMS. The default is 200.
         classwise : bool, optional
-            True: suppress only boxes of the same class (as NVIDIA's original), so one object may be
+            True: suppress only boxes of the same class (original behavior), so one object may be
             framed several times with different labels.
             False: suppress across all classes within an image, so each object keeps only its
             highest scored box and label; iou_treshold then also separates neighbouring objects of
-            different classes. The default is False.
+            different classes. For mutually exclusive classes, SingleLabelNMS is preferable.
+            The default is True.
         """
         super().__init__()
-        self.iou_treshold=iou_treshold
-        self.score_treshold=score_treshold
+        self.iou_treshold = iou_treshold
+        self.score_treshold = score_treshold
         self.topk = topk
+        self.max_output = max_output
         self.classwise = classwise
+        # maximum number of detections per image
+        self.maxdet = max_output
 
     def forward(self, x:Tuple[t.Tensor, t.Tensor]):
         """
@@ -224,13 +231,13 @@ class FilterNMS2(nn.Module):
         # fetch B(atchsize), P(riorscount), C(lassescount) ignoring background
         B, P = boxes.shape[:2]
         C = (confs.shape[-1] - 1)
+        k = min(self.topk, P)
 
-        # top-k filtering per image over all (prior, class) candidates, ignoring the background score
-        confs, idx = confs[:,:,1:].reshape(B, P*C).topk(min(self.topk, P*C), dim=1)
-        prior = t.div(idx, C, rounding_mode='trunc')
-        boxes = boxes.gather(1, prior.unsqueeze(-1).expand(-1, -1, 4)).reshape(-1, 4)
+        # top-k filtering per image and class, ignoring the background score: BxCxk
+        confs, prior = confs[:,:,1:].transpose(1, 2).topk(k, dim=2)
+        boxes = boxes.gather(1, prior.reshape(B, C*k, 1).expand(-1, -1, 4)).reshape(-1, 4)
         # indices for batched representation: image*C + class
-        indices = (idx % C + C*t.arange(B, device=boxes.device).unsqueeze(1)).reshape(-1)
+        indices = t.arange(B*C, device=boxes.device).view(B, C, 1).expand(-1, -1, k).reshape(-1)
         confs = confs.reshape(-1)
 
         # score filtering
@@ -239,15 +246,101 @@ class FilterNMS2(nn.Module):
         confs = confs[mask]
         indices = indices[mask]
 
-        # finally apply batched nms from torchvision: groups are (image, class) or images only.
+        # batched nms from torchvision: groups are (image, class) or images only.
+        # The kept indices are sorted by descending confidence.
         groups = indices if self.classwise else t.div(indices, C, rounding_mode='trunc')
         keep = O.batched_nms(boxes, confs, groups, self.iou_treshold)
         boxes = boxes[keep]
         confs = confs[keep]
-        labels = indices[keep]
-        batchidx = t.div(labels, C, rounding_mode='trunc')
-        labels = labels % C
-        return boxes, labels, confs, batchidx
+        indices = indices[keep]
+        batchidx = t.div(indices, C, rounding_mode='trunc')
+
+        # max_output per image: rank within the image (stable sort keeps the confidence order)
+        sbidx, order = batchidx.sort(stable=True)
+        counts = t.bincount(batchidx, minlength=B)
+        starts = counts.cumsum(0) - counts
+        rank = t.empty_like(order).scatter_(0, order, t.arange(len(order), device=boxes.device) - starts[sbidx])
+        mask = rank < self.max_output
+        return boxes[mask], indices[mask] % C, confs[mask], batchidx[mask]
+
+
+class SingleLabelNMS(nn.Module):
+    """
+    NMS filter for mutually exclusive classes (e.g. the attribute values of the single object type person),
+    without loops and batch compatible by utilizing batched_nms from torchvision.
+    Differences to NVIDIA's original (see MultiLabelNMS):
+        - Every prior yields only one candidate, its highest scored class (single-label), and boxes are
+          suppressed across all classes: each object keeps only its highest scored box and label.
+          iou_treshold then also separates neighbouring objects of different classes.
+        - topk bounds the candidates (priors) per image instead of per image and class, i.e. it counts object
+          hypotheses independent of the number of classes. It also bounds the output, so no max_output.
+    """
+    def __init__(self, iou_treshold=0.5, score_treshold=0.05, topk=200):
+        """
+        Parameters
+        ----------
+        iou_treshold : float, optional
+            Boxes overlapping a higher scored box by more than this IoU are suppressed.
+            The default is 0.5.
+        score_treshold : float, optional
+            Minimum confidence of a candidate box. The default is 0.05.
+        topk : int, optional
+            Maximum number of candidate boxes (highest confidences) per image passed to NMS. The default is 200.
+        """
+        super().__init__()
+        self.iou_treshold = iou_treshold
+        self.score_treshold = score_treshold
+        self.topk = topk
+        # maximum number of detections per image
+        self.maxdet = topk
+
+    def forward(self, x:Tuple[t.Tensor, t.Tensor]):
+        """
+        Performs NMS algorithm across classes in a batched manner.
+        Following format compoents are used:
+            B = batchsize
+            C = classes count
+            P = priors count
+
+        Parameters
+        ----------
+        x : Tuple[t.Tensor, t.Tensor]
+            boxes (normalized, ltrb) and confidences [0,1], BxPx4, BxPxC, respectively.
+
+        Returns
+        -------
+        boxes : t.Tensor
+            Normalized box coordinates, ltrb, Nx4.
+        labels : t.Tensor
+            Class label indices, ignoring background, [0,C-2], N.
+        confs : t.Tensor
+            Confidences [0,1] for the corresponding labeled boxes, N.
+        batchidx : t.Tensor
+            Batch index for the (box, label, conf) triplet, N.
+        """
+        boxes, confs = x
+        B, P = boxes.shape[:2]
+        k = min(self.topk, P)
+
+        # highest scored class per prior, ignoring the background score
+        confs, labels = confs[:,:,1:].max(-1)
+        # top-k filtering per image over the priors
+        confs, prior = confs.topk(k, dim=1)
+        labels = labels.gather(1, prior).reshape(-1)
+        boxes = boxes.gather(1, prior.unsqueeze(-1).expand(-1, -1, 4)).reshape(-1, 4)
+        batchidx = t.arange(B, device=boxes.device).unsqueeze(1).expand(-1, k).reshape(-1)
+        confs = confs.reshape(-1)
+
+        # score filtering
+        mask = confs > self.score_treshold
+        boxes = boxes[mask]
+        confs = confs[mask]
+        labels = labels[mask]
+        batchidx = batchidx[mask]
+
+        # batched nms from torchvision, groups are images (kept indices sorted by descending confidence)
+        keep = O.batched_nms(boxes, confs, batchidx, self.iou_treshold)
+        return boxes[keep], labels[keep], confs[keep], batchidx[keep]
 
 
 class PostProcess(nn.Module):

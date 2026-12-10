@@ -39,7 +39,7 @@ from torchvision import transforms as T
 # working best with original SSD300 detector of 80 classes.
 defaultExtractor = dict(
     decode=D.BBoxDecode(defaultboxes.xywh(**config.SSD300_PDESTRE)),
-    filter=D.FilterNMS2(classwise=True),
+    filter=D.MultiLabelNMS(),
     postprocess=D.PostProcess(topk=64, minprob=0.25)
 )
 
@@ -262,7 +262,7 @@ class SSDTrainer:
         # metrics of the deployed output: NMS across classes (IoU as in ssdp301), low score treshold (complete PR curve)
         metric = MT.DetectionMetrics(
             D.BBoxDecode(defaultboxes.xywh(**config.SSD300_PDESTRE)),
-            D.FilterNMS2(iou_treshold=0.3, score_treshold=0.01, topk=200),
+            D.SingleLabelNMS(iou_treshold=0.3, score_treshold=0.01, topk=200),
             classes=len(self.labels),
             capacity=len(self.testset),
         )
