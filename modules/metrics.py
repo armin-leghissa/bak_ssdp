@@ -19,7 +19,7 @@ class DetectionMetrics(nn.Module):
     """
     Detection metrics over an evaluation run: mAP over the attribute classes and person AP.
 
-    The predictions are decoded and filtered (NMS) as in deployment, then matched greedily to the
+    The predictions are decoded and filtered (NMS, with evaluation parameters), then matched greedily to the
     ground truth: per image in descending score order, each detection takes the unmatched ground truth
     box of highest IoU (>= iou_treshold), as in COCO. The matching is done twice:
         - class-aware (same label only) for the mAP over the attribute classes,

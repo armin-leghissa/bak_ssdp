@@ -259,10 +259,11 @@ class SSDTrainer:
             self.network,
             L.SSDLoss()
         )
-        # metrics of the deployed output: NMS across classes (IoU as in ssdp301), low score treshold (complete PR curve)
+        # AP protocol (COCO/NVIDIA): NMS across classes as in deployment, but IoU 0.5 and a low score treshold
+        # (complete PR curve); the deployment operating point (ssdp301: IoU 0.4, score 0.25) is chosen separately
         metric = MT.DetectionMetrics(
             D.BBoxDecode(defaultboxes.xywh(**config.SSD300_PDESTRE)),
-            D.SingleLabelNMS(iou_treshold=0.3, score_treshold=0.01, topk=200),
+            D.SingleLabelNMS(iou_treshold=0.5, score_treshold=0.01, topk=300),
             classes=len(self.labels),
             capacity=len(self.testset),
         )

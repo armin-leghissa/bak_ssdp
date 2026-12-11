@@ -45,7 +45,7 @@ datapp = C.Sequential(
 )
 
 extractor = dict(
-    filter=D.SingleLabelNMS(iou_treshold=0.3, score_treshold=0.15, topk=400),
+    filter=D.SingleLabelNMS(iou_treshold=0.4, score_treshold=0.25, topk=300),
     postprocess=D.PostProcess()
 )
 

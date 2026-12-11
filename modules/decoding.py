@@ -207,7 +207,10 @@ class MultiLabelNMS(nn.Module):
             Boxes overlapping a higher scored box by more than this IoU are suppressed.
             The default is 0.5.
         score_treshold : float, optional
-            Minimum class confidence of a candidate box. The default is 0.05.
+            Minimum class confidence of a candidate box.
+            Evaluation (AP): low (e.g. 0.01), the AP needs the complete PR curve. Deployment: the operating point,
+            higher values trade recall (found objects) for precision (fewer false detections).
+            The default is 0.05.
         topk : int, optional
             Maximum number of candidate boxes (highest confidences) per image and class passed to NMS.
             The default is 200.
@@ -301,7 +304,10 @@ class SingleLabelNMS(nn.Module):
             Boxes overlapping a higher scored box by more than this IoU are suppressed.
             The default is 0.5.
         score_treshold : float, optional
-            Minimum confidence of a candidate box. The default is 0.05.
+            Minimum confidence of a candidate box.
+            Evaluation (AP): low (e.g. 0.01), the AP needs the complete PR curve. Deployment: the operating point,
+            higher values trade recall (found objects) for precision (fewer false detections).
+            The default is 0.05.
         topk : int, optional
             Maximum number of candidate boxes (highest confidences) per image passed to NMS. The default is 200.
         """
