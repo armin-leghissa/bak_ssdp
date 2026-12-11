@@ -125,7 +125,7 @@ def trainTest(params=params[0]):
 
     # final evaluation values: median of the last 3 evaluations (robust against one outlier, unbiased)
     eloss = np.median(elosses[-3:])
-    mAP, pap, bacc = np.median(emetrics[-3:], axis=0)
+    mAP, pap = np.median(emetrics[-3:], axis=0)
     p = trainer.parameters
 
     plotValues(
@@ -137,12 +137,12 @@ def trainTest(params=params[0]):
         title=f'{repr(p)}  ({trainer.duration})',
         ylim=(1.5,5),
         y2=[
-            ((epoints, emetrics[:, 0]), f'mAP@0.5={mAP:.3f}'),
-            ((epoints, emetrics[:, 1]), f'person AP@0.5={pap:.3f}'),
-            ((epoints, emetrics[:, 2]), f'attribute bal. acc.={bacc:.3f}'),
+            ((epoints, emetrics[:, 0]), f'mAP={mAP:.2f}'),
+            ((epoints, emetrics[:, 1]), f'pAP={pap:.2f}'),
         ],
-        y2lab='AP / accuracy',
+        y2lab='AP@0.5',
         y2lim=(0, 1),
+        tabular=True,
         path=env.PLOT_ATTR/f"{p}.pdf",
         # non-blocking: the plot window opens in its own process, the next training run continues.
         block=False,

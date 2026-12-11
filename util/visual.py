@@ -148,7 +148,16 @@ def _drawGraphs(ax, xs, ys, first=0, **kwargs):
             ax.plot(yxs, yys, label=l, color=f'C{i}', **kwargs)
 
 
-def _drawValues(xs, *ys, xlab=None, ylab=None, title=None, ylim=None, y2=None, y2lab=None, y2lim=None):
+def _tabulate(labels):
+    """Align labels of the form 'name=value' as table: names left, values right aligned (monospace font)."""
+    parts = [l.rpartition('=') for l in labels]
+    wn = max((len(n) for n, sep, _ in parts if sep), default=0)
+    wv = max((len(v) for _, sep, v in parts if sep), default=0)
+    return [f"{n:<{wn}} {v:>{wv}}" if sep else v for n, sep, v in parts]
+
+
+def _drawValues(xs, *ys, xlab=None, ylab=None, title=None, ylim=None, y2=None, y2lab=None, y2lim=None,
+                legend='best', tabular=False):
     """
     Draw an arbitrary number of graphs on one diagram, optionally with a secondary y-axis, see plotValues().
 
@@ -168,17 +177,19 @@ def _drawValues(xs, *ys, xlab=None, ylab=None, title=None, ylim=None, y2=None, y
     ax.grid()
 
     handles, labels = ax.get_legend_handles_labels()
+    lax = ax
     if y2:
-        # secondary axis on the right, dashed graphs, one common legend
-        ax2 = ax.twinx()
-        _drawGraphs(ax2, xs, y2, first=len(ys), linestyle='--')
+        # secondary axis on the right, one common legend
+        lax = ax2 = ax.twinx()
+        _drawGraphs(ax2, xs, y2, first=len(ys))
         if y2lab: ax2.set_ylabel(y2lab)
         if y2lim: ax2.set_ylim(*y2lim)
         h2, l2 = ax2.get_legend_handles_labels()
         handles, labels = handles + h2, labels + l2
-        ax2.legend(handles, labels, loc='upper right')
+    if tabular:
+        lax.legend(handles, _tabulate(labels), loc=legend, prop={'family': 'monospace'})
     else:
-        ax.legend(handles, labels, loc='upper right')
+        lax.legend(handles, labels, loc=legend)
     return fig
 
 
@@ -189,7 +200,7 @@ def _showValues(xs, *ys, **kwargs):
 
 
 def plotValues(xs, *ys, xlab=None, ylab=None, title=None, ylim=None, y2=None, y2lab=None, y2lim=None,
-               path=None, block=True):
+               legend='best', tabular=False, path=None, block=True):
     """
     Generic plot arbitrary number of graphs on one diagram.
 
@@ -208,12 +219,17 @@ def plotValues(xs, *ys, xlab=None, ylab=None, title=None, ylim=None, y2=None, y2
     ylim : Tuple[int, int], optional
         Limits for the y-axis. The default is None.
     y2 : list, optional
-        Tuples of graph values and labels (as ys) for a secondary y-axis on the right, drawn dashed.
+        Tuples of graph values and labels (as ys) for a secondary y-axis on the right.
         The default is None.
     y2lab : str, optional
         Label for the secondary y-axis. The default is None.
     y2lim : Tuple[float, float], optional
         Limits for the secondary y-axis. The default is None.
+    legend : str, optional
+        Location of the legend, see matplotlib.pyplot.legend (loc). The default is 'best' (matplotlib: least
+        overlap with the data).
+    tabular : bool, optional
+        Align labels of the form 'name=value' as table (monospace font). The default is False.
     path : pathlib.Path or str, optional
         File for saving the plot (e.g. pdf), saved before showing. The default is None.
     block : bool, optional
@@ -227,7 +243,8 @@ def plotValues(xs, *ys, xlab=None, ylab=None, title=None, ylim=None, y2=None, y2
     Python 3.14): the arguments are pickled and the caller's main module is imported again,
     so its actual work must be guarded by `if __name__ == "__main__"`.
     """
-    kwargs = dict(xlab=xlab, ylab=ylab, title=title, ylim=ylim, y2=y2, y2lab=y2lab, y2lim=y2lim)
+    kwargs = dict(xlab=xlab, ylab=ylab, title=title, ylim=ylim, y2=y2, y2lab=y2lab, y2lim=y2lim,
+                  legend=legend, tabular=tabular)
     fig = _drawValues(xs, *ys, **kwargs)
     if path: fig.savefig(path)
 

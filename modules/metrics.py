@@ -92,14 +92,13 @@ def averagePrecision(tp:Tensor, fp:Tensor, ngt:Tensor, points:int=101):
 
 class DetectionMetrics(nn.Module):
     """
-    Detection metrics over an evaluation run: mAP over the attribute classes, person AP and
-    balanced attribute accuracy.
+    Detection metrics over an evaluation run: mAP over the attribute classes and person AP.
 
     The predictions are decoded and filtered (NMS) as in deployment, then matched greedily to the
     ground truth: per image in descending score order, each detection takes the unmatched ground truth
     box of highest IoU (>= iou_treshold), as in COCO. The matching is done twice:
         - class-aware (same label only) for the mAP over the attribute classes,
-        - class-agnostic (any label) for the person AP and the confusion of attribute labels.
+        - class-agnostic (any label) for the person AP.
     The results are stored per detection slot (confidence, label, match flags) in fixed size buffers on the
     device for up to capacity images, so the AP is exact (no score binning). The only synchronization is one
     per batch for the length of the matching loop (the maximum number of detections of an image).
@@ -107,7 +106,7 @@ class DetectionMetrics(nn.Module):
     NOTE: the decoding works in-place on the box predictions, so call it after the loss.
     """
     def __init__(self, decode:nn.Module, filter:nn.Module, classes:int, capacity:int, iou_treshold=0.5,
-                 minprob=0.15, points=101):
+                 points=101):
         """
         Parameters
         ----------
@@ -121,8 +120,6 @@ class DetectionMetrics(nn.Module):
             Maximum number of images of one evaluation run (e.g. the size of the test set).
         iou_treshold : float, optional
             Minimum IoU of a match. The default is 0.5.
-        minprob : float, optional
-            Minimum confidence of a matched detection counted for the attribute confusion. The default is 0.15.
         points : int, optional
             Recall points for the AP interpolation, see averagePrecision(). The default is 101.
         """
@@ -131,7 +128,6 @@ class DetectionMetrics(nn.Module):
         self.filter = filter
         self.classes = classes
         self.iou_treshold = iou_treshold
-        self.minprob = minprob
         self.points = points
         # NOTE: maxdet of the filter bounds the detections per image, it fixes the number of slots per image.
         self.maxdet = int(filter.maxdet)
@@ -145,14 +141,12 @@ class DetectionMetrics(nn.Module):
         self.register_buffer('hit_c', t.zeros(N, dtype=t.bool), persistent=False)
         self.register_buffer('hit_p', t.zeros(N, dtype=t.bool), persistent=False)
         self.register_buffer('ngt', t.zeros(classes, dtype=t.int64), persistent=False)
-        self.register_buffer('confusion', t.zeros(classes*classes, dtype=t.int64), persistent=False)
 
     @t.jit.export
     def reset(self):
         """Clear all accumulated values."""
         self.count = 0
         self.ngt.zero_()
-        self.confusion.zero_()
 
     def _pad(self, boxes:Tensor, labels:Tensor, confs:Tensor, bidx:Tensor, B:int):
         """Scatter the flat detections into BxD tensors, ranked per image by descending confidence."""
@@ -184,8 +178,7 @@ class DetectionMetrics(nn.Module):
         """
         gboxes, glabels = targets
         B = gboxes.shape[0]
-        C, D = self.classes, self.maxdet
-        n = B * D
+        n = B * self.maxdet
         if self.count + n > self.valid.shape[0]:
             raise RuntimeError("DetectionMetrics: capacity exceeded, call reset() before each evaluation run.")
 
@@ -208,7 +201,6 @@ class DetectionMetrics(nn.Module):
         taken_p = t.zeros_like(gvalid)
         hit_c = t.zeros_like(dvalid)
         hit_p = t.zeros_like(dvalid)
-        match_p = t.zeros_like(dlabels)
         for r in range(int(dvalid.sum(1).max())):
             ious = iou[:, r]
             best, j = t.where(aware[:, r] & ~taken_c, ious, -1.).max(1)
@@ -219,7 +211,6 @@ class DetectionMetrics(nn.Module):
             hit = best >= 0
             taken_p.scatter_(1, j.unsqueeze(1), (taken_p.gather(1, j.unsqueeze(1)) | hit.unsqueeze(1)))
             hit_p[:, r] = hit
-            match_p[:, r] = glabels.gather(1, j.unsqueeze(1)).squeeze(1)
 
         # store the detection slots (empty ones are invalid), count the ground truth
         a, e = self.count, self.count + n
@@ -231,11 +222,6 @@ class DetectionMetrics(nn.Module):
         self.count = e
         self.ngt.scatter_add_(0, glabels.clamp(min=0).view(-1), gvalid.view(-1).long())
 
-        # attribute confusion (true x predicted) of the class-agnostic matches above minprob
-        counted = (dvalid & hit_p & (dconfs >= self.minprob)).view(-1)
-        cc = match_p.view(-1).clamp(min=0) * C + dlabels.view(-1)
-        self.confusion.scatter_add_(0, cc, counted.long())
-
     @t.jit.export
     def compute(self):
         """
@@ -244,11 +230,9 @@ class DetectionMetrics(nn.Module):
         Returns
         -------
         metrics : Tensor
-            mAP over the classes with ground truth, person AP, balanced attribute accuracy; 3.
+            mAP over the classes with ground truth, person AP; 2.
         ap : Tensor
             AP per class, C.
-        confusion : Tensor
-            Attribute confusion of matched detections, true x predicted, CxC.
         """
         C = self.classes
         # all detections of the run in descending confidence order (empty slots last, both flags 0)
@@ -263,10 +247,4 @@ class DetectionMetrics(nn.Module):
         has = (self.ngt > 0).double()
         mAP = (ap * has).sum() / has.sum().clamp(min=1)
         pap = averagePrecision(valid & hit_p, valid & ~hit_p, self.ngt.sum(), self.points)
-
-        confusion = self.confusion.view(C, C)
-        rows = confusion.sum(1)
-        recall = confusion.diagonal().double() / rows.clamp(min=1)
-        present = (rows > 0).double()
-        bacc = (recall * present).sum() / present.sum().clamp(min=1)
-        return t.stack([mAP, pap, bacc]).float(), ap.float(), confusion
+        return t.stack([mAP, pap]).float(), ap.float()

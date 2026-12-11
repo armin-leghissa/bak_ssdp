@@ -350,7 +350,7 @@ class SSDTrainer:
         loss : torch.Tensor
             Median of the batch losses.
         metrics : torch.Tensor
-            mAP@0.5, person AP@0.5 and balanced attribute accuracy, on the GPU, see DetectionMetrics.
+            mAP@0.5 and person AP@0.5, on the GPU, see DetectionMetrics.
         duration : Timer
             Duration of the test run.
         """
@@ -362,7 +362,7 @@ class SSDTrainer:
         with torch.no_grad():
             for fbc in self.testloader:
                 losses.append(self.evalpipeline(fbc))
-            metrics, _, _ = self.evalpipeline.metric.compute()
+            metrics, _ = self.evalpipeline.metric.compute()
         setTrainMode(self.trainpipeline)
 
         return torch.stack(losses).median().cpu(), metrics, duration
@@ -385,7 +385,7 @@ class SSDTrainer:
         elosses : list of torch.Tensor
             Recorded evaluation losses.
         emetrics : list of torch.Tensor
-            Recorded evaluation metrics (mAP@0.5, person AP@0.5, balanced attribute accuracy), on the GPU.
+            Recorded evaluation metrics (mAP@0.5, person AP@0.5), on the GPU.
         epoints : list of int
             Global iterations of the recorded evaluation losses.
         iteration : int
@@ -435,8 +435,8 @@ class SSDTrainer:
             # only test all ne batches to shorten training time, but at the start and end of the epoch
             if (it % ne == 0) or last or (it == 1):
                 el, em, ed = self._test()
-                mAP, pap, bacc = em.tolist()
-                print(f"\t\t\t\t\tduration: {ed}, eloss: {el.item():.02f}, mAP: {mAP:.3f}, pAP: {pap:.3f}, bacc: {bacc:.3f}")
+                mAP, pap = em.tolist()
+                print(f"\t\t\t\t\tduration: {ed}, eloss: {el.item():.02f}, mAP: {mAP:.3f}, pAP: {pap:.3f}")
                 elosses.append(el)
                 emetrics.append(em)
                 epoints.append(iteration)
