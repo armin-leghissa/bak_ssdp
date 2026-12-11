@@ -13,6 +13,8 @@ from torch import nn
 from torch.nn import functional as F
 import torchvision.ops as O
 
+from util.operators import rankPerImage
+
 
 class BBoxDecode(nn.Module):
     """
@@ -164,16 +166,6 @@ class FilterNMS1(nn.Module):
             return t.tensor([]), t.tensor([]), t.tensor([])
         else:
             return t.cat(bboxes_out, dim=0), t.cat(labels_out, dim=0), t.cat(scores_out, dim=0)
-
-
-def rankPerImage(batchidx:t.Tensor, confs:t.Tensor):
-    """Rank of each detection within its image by descending confidence (0 = highest), in input order."""
-    order = confs.sort(descending=True, stable=True)[1]
-    order = order[batchidx[order].sort(stable=True)[1]]
-    # sorted by image, then by descending confidence: rank = position - start of the image group
-    sbidx = batchidx[order]
-    rank = t.arange(len(order), device=confs.device) - t.searchsorted(sbidx, sbidx)
-    return t.empty_like(order).scatter_(0, order, rank)
 
 
 class TopKPerImage(nn.Module):
