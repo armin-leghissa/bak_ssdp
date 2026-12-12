@@ -27,7 +27,7 @@ class DetectionMetrics(nn.Module):
     The results are stored per detection slot (confidence, label, match flags) in fixed size buffers on the
     device for up to capacity images, so the AP is exact (no score binning). The only synchronization is one
     per batch for the length of the matching loop (the maximum number of detections of an image).
-    Usage: reset(), forward() per batch, compute().
+    Usage: reset(), forward() per batch, compute() and/or precisionRecall().
     NOTE: the decoding works in-place on the box predictions, so call it after the loss.
     """
     def __init__(self, decode:nn.Module, filter:nn.Module, classes:int, capacity:int, iou_treshold=0.5,
@@ -147,6 +147,34 @@ class DetectionMetrics(nn.Module):
         self.count = e
         self.ngt.scatter_add_(0, glabels.clamp(min=0).view(-1), gvalid.view(-1).long())
 
+    def _ranked(self):
+        """All detection slots of the run in descending confidence order (empty slots last, both flags 0)."""
+        valid = self.valid[:self.count]
+        order = t.where(valid, self.confs[:self.count], -1.).argsort(descending=True, stable=True)
+        return (valid[order], self.confs[:self.count][order], self.labels[:self.count][order],
+                self.hit_c[:self.count][order], self.hit_p[:self.count][order])
+
+    @t.jit.export
+    def precisionRecall(self):
+        """
+        Precision and recall of all detections of the run, pooled over the classes, in descending confidence order.
+        The point at index i holds for a score treshold of confs[i] (all detections with at least this score).
+
+        Returns
+        -------
+        confs : Tensor
+            Confidences of the valid detections, descending, N.
+        pr : Tensor
+            Attribute precision and recall (class-aware), person precision and recall (class-agnostic), 4xN.
+        """
+        valid, confs, _, hit_c, hit_p = self._ranked()
+        n = int(valid.sum())
+        ndet = t.arange(1, n + 1, device=confs.device).double()
+        ngt = self.ngt.sum().double().clamp(min=1)
+        tp = t.stack([hit_c[:n], hit_p[:n]]).double().cumsum(-1)
+        pr = t.stack([tp / ndet, tp / ngt], 1).view(4, n)
+        return confs[:n], pr.float()
+
     @t.jit.export
     def compute(self):
         """
@@ -160,11 +188,7 @@ class DetectionMetrics(nn.Module):
             AP per class, C.
         """
         C = self.classes
-        # all detections of the run in descending confidence order (empty slots last, both flags 0)
-        valid = self.valid[:self.count]
-        order = t.where(valid, self.confs[:self.count], -1.).argsort(descending=True, stable=True)
-        valid, labels = valid[order], self.labels[:self.count][order]
-        hit_c, hit_p = self.hit_c[:self.count][order], self.hit_p[:self.count][order]
+        valid, _, labels, hit_c, hit_p = self._ranked()
 
         # class AP: flags per class, CxN
         member = valid & (labels == t.arange(C, device=labels.device).unsqueeze(1))

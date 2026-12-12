@@ -136,8 +136,13 @@ def plotBBoxesGT(image, boxes, classes=None, confidences=None, labels=None):
     plotBBoxes(image, boxes, classes, confidences, labels)
 
 
-def _drawGraphs(ax, xs, ys, first=0, **kwargs):
-    """Draw graphs of format (array, label) or ((array, array), label), colors continued from index first."""
+def _drawGraphs(ax, xs, ys, first=0, markers=None, **kwargs):
+    """
+    Draw graphs of format (array, label) or ((array, array), label), colors continued from index first.
+    markers: points (x, y) per graph, in the order of ys (None: no marker), drawn in the color of the graph.
+    """
+    for i, (x, y) in enumerate(markers or (), start=first):
+        if x is not None: ax.plot(x, y, 'o', color=f'C{i}', zorder=3)
     for i, (y, l) in enumerate(ys, start=first):
         # handle format (array, label)
         if isinstance(y, np.ndarray):
@@ -157,7 +162,7 @@ def _tabulate(labels):
 
 
 def _drawValues(xs, *ys, xlab=None, ylab=None, title=None, ylim=None, y2=None, y2lab=None, y2lim=None,
-                legend='best', tabular=False):
+                legend='best', tabular=False, markers=None):
     """
     Draw an arbitrary number of graphs on one diagram, optionally with a secondary y-axis, see plotValues().
 
@@ -167,7 +172,7 @@ def _drawValues(xs, *ys, xlab=None, ylab=None, title=None, ylim=None, y2=None, y
         The drawn figure.
     """
     fig, ax = plot.subplots()
-    _drawGraphs(ax, xs, ys)
+    _drawGraphs(ax, xs, ys, markers=markers)
     if xlab: ax.set_xlabel(xlab)
     if ylab: ax.set_ylabel(ylab)
     if title:
@@ -200,7 +205,7 @@ def _showValues(xs, *ys, **kwargs):
 
 
 def plotValues(xs, *ys, xlab=None, ylab=None, title=None, ylim=None, y2=None, y2lab=None, y2lim=None,
-               legend='best', tabular=False, path=None, block=True):
+               legend='best', tabular=False, markers=None, path=None, block=True):
     """
     Generic plot arbitrary number of graphs on one diagram.
 
@@ -230,6 +235,9 @@ def plotValues(xs, *ys, xlab=None, ylab=None, title=None, ylim=None, y2=None, y2
         overlap with the data).
     tabular : bool, optional
         Align labels of the form 'name=value' as table (monospace font). The default is False.
+    markers : list, optional
+        Points (x, y) to mark on the graphs of ys, one per graph in the same order and color, (None, None) for
+        no marker; e.g. an operating point. The default is None.
     path : pathlib.Path or str, optional
         File for saving the plot (e.g. pdf), saved before showing. The default is None.
     block : bool, optional
@@ -244,7 +252,7 @@ def plotValues(xs, *ys, xlab=None, ylab=None, title=None, ylim=None, y2=None, y2
     so its actual work must be guarded by `if __name__ == "__main__"`.
     """
     kwargs = dict(xlab=xlab, ylab=ylab, title=title, ylim=ylim, y2=y2, y2lab=y2lab, y2lim=y2lim,
-                  legend=legend, tabular=tabular)
+                  legend=legend, tabular=tabular, markers=markers)
     fig = _drawValues(xs, *ys, **kwargs)
     if path: fig.savefig(path)
 
