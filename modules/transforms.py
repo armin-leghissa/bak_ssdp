@@ -21,11 +21,11 @@ from torchvision.transforms import _functional_tensor as FT
 
 class ColorJitter(nn.Module):
     """
-    Randomly change brightness, contrast, saturation and hue of a batch of images, in random order.
+    Randomly change brightness, contrast, saturation and hue of a batch of images, BxCxHxW, in random order.
 
-    Same as torchvision.transforms.ColorJitter (formulas, ranges, random draws and their order, one set of factors
-    per call), but the factors and the order are tensors, applied without python control flow: compatible with
-    torch.compile (torchvision's python float factors are specialized as constants, a recompilation per call).
+    Per image: each image gets its own factors and order (torchvision.transforms.ColorJitter: one set per call,
+    same formulas and ranges). Factors and order are drawn on the device of the images and applied without python
+    control flow: compatible with torch.compile, no host-device synchronization.
     Brightness, contrast and saturation are blends f*img + (1-f)*ref with different references (0, mean gray,
     gray), so each step is one blend with the reference and factor of its adjustment (f=1: identity). The hue
     shift is not a blend: the steps before its position are applied, then the hue shift, then the steps after.
@@ -40,30 +40,36 @@ class ColorJitter(nn.Module):
             Hue shift range [-x, x], x in [0, 0.5], 0 switches the adjustment off. The default is 0.
         """
         super().__init__()
-        r = lambda x: (max(0., 1.-x), 1.+x) if x > 0 else None
-        self.ranges = (r(brightness), r(contrast), r(saturation), (-hue, hue) if hue > 0 else None)
+        r = lambda x: (max(0., 1.-x), 1.+x) if x > 0 else (1., 1.)
+        self.ranges = (r(brightness), r(contrast), r(saturation), (-hue, hue) if hue > 0 else (0., 0.))
+        self.hue = hue > 0
+        lo, hi = torch.tensor(self.ranges).unbind(dim=1)
+        self.register_buffer('lo', lo, persistent=False)
+        self.register_buffer('span', hi - lo, persistent=False)
 
     def forward(self, img:Tensor):
-        # random draws on the cpu generator, as torchvision: order, then the factors of the active adjustments
-        order = torch.randperm(4)
-        draws = [torch.ones(1) if r is None else torch.empty(1).uniform_(r[0], r[1]) for r in self.ranges]
-        order, factors = order.to(img.device), torch.cat(draws).to(img.device)
+        B, dev = img.shape[0], img.device
+        # per image: factors of the four adjustments (constant 1 resp. 0 if inactive), random order
+        factors = self.lo.to(dev) + self.span.to(dev) * torch.rand(B, 4, device=dev)
+        order = torch.rand(B, 4, device=dev).argsort(dim=1)
 
-        # blend factor per step (1 for the hue step and inactive adjustments), position of the hue step
-        f = torch.where(order == 3, 1., factors.gather(0, order.clamp(max=2)))
-        hpos = (order == 3).int().argmax()
-        steps = torch.arange(4, device=img.device)
+        # blend factor per image and step (1 for the hue step), position of the hue step
+        f = torch.where(order == 3, 1., factors.gather(1, order.clamp(max=2)))
+        hpos = (order == 3).int().argmax(dim=1, keepdim=True)
+        steps = torch.arange(4, device=dev)
 
-        img = self._blends(img, order, torch.where(steps < hpos, f, 1.))
-        if self.ranges[3] is not None:
+        # the hue step is at position 0..3: at most steps 0..2 precede it, steps 1..3 follow it
+        img = self._blends(img, order[:, :3], torch.where(steps < hpos, f, 1.)[:, :3])
+        if self.hue:
             h, s, v = FT._rgb2hsv(img).unbind(dim=-3)
-            img = FT._hsv2rgb(torch.stack(((h + factors[3]) % 1.0, s, v), dim=-3))
-        return self._blends(img, order, torch.where(steps > hpos, f, 1.))
+            img = FT._hsv2rgb(torch.stack(((h + factors[:, 3].view(-1, 1, 1)) % 1.0, s, v), dim=-3))
+        return self._blends(img, order[:, 1:], torch.where(steps > hpos, f, 1.)[:, 1:])
 
     @staticmethod
     def _blends(img:Tensor, order:Tensor, f:Tensor):
-        """Blend steps in the given order (0: brightness, 1: contrast, 2: saturation, 3: none), factors per step."""
-        for k, fk in zip(order.unbind(), f.unbind()):
+        """Blend steps per image (order, factors: BxS; 0: brightness, 1: contrast, 2: saturation, 3: none)."""
+        for k, fk in zip(order.unbind(dim=1), f.unbind(dim=1)):
+            k, fk = k.view(-1, 1, 1, 1), fk.view(-1, 1, 1, 1)
             gray = _grayscale(img)
             ref = torch.where(k == 0, 0., torch.where(k == 1, gray.mean(dim=(-3, -2, -1), keepdim=True), gray))
             img = _blend(img, ref, fk)
@@ -86,8 +92,8 @@ def _grayscale(img:Tensor):
 
 class RandomNoiseBlend(nn.Module):
     """
-    Augmentation transformation which randomly blends the given tensor with uniform noise.
-    With probability p: x*(1-f) + U(0,1)*f, with a random blending weight f in [0, factor).
+    Augmentation transformation which randomly blends a batch of images, BxCxHxW, with uniform noise.
+    Per image, with probability p: x*(1-f) + U(0,1)*f, with a random blending weight f in [0, factor).
     The noise is uniformly distributed in [0,1) (not gaussian, not zero-mean), so the blending
     also pulls the image towards medium gray, i.e. it reduces the contrast.
     """
@@ -105,11 +111,11 @@ class RandomNoiseBlend(nn.Module):
         self.factor = factor
         self.p = p
 
-    def forward(self, x):
-        if bool(torch.rand(1)<self.p):
-            f = self.factor*torch.rand(1, device=x.device)
-            x = x*(1-f) + torch.rand_like(x) * f
-        return x
+    def forward(self, x:Tensor):
+        # per image weight, 0 where not applied (no host-device synchronization)
+        shape = (x.shape[0],) + (1,) * (x.dim() - 1)
+        f = self.factor * torch.rand(shape, device=x.device) * (torch.rand(shape, device=x.device) < self.p)
+        return x*(1-f) + torch.rand_like(x) * f
 
     def __repr__(self):
         return  f'{self.__class__.__name__}(factor={self.factor}, p={self.p})'
@@ -258,7 +264,7 @@ class SSDCenterRandCrop(nn.Module):
 
 class SSDRandomMirror(nn.Module):
     """
-    Randomly mirror image and x-coords of boxes.
+    Randomly mirror images and x-coords of boxes, per image of the batch.
     """
     def __init__(self, p=0.5):
         super().__init__()
@@ -266,11 +272,11 @@ class SSDRandomMirror(nn.Module):
 
     def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
         frame, boxes, labels = x
-        if bool(torch.rand(1)<self.p):
-            # mirrored boxes: (1-x2, y1, 1-x1, y2); only flip valid boxes, omit dummies from padding
-            flipped = torch.stack((1.0-boxes[...,2], boxes[...,1], 1.0-boxes[...,0], boxes[...,3]), dim=-1)
-            boxes = torch.where((labels > 0).unsqueeze(-1), flipped, boxes)
-            frame = F.hflip(frame)
+        mirror = torch.rand(frame.shape[0], device=frame.device) < self.p
+        # mirrored boxes: (1-x2, y1, 1-x1, y2); only flip valid boxes, omit dummies from padding
+        flipped = torch.stack((1.0-boxes[...,2], boxes[...,1], 1.0-boxes[...,0], boxes[...,3]), dim=-1)
+        boxes = torch.where((mirror.unsqueeze(-1) & (labels > 0)).unsqueeze(-1), flipped, boxes)
+        frame = torch.where(mirror.view(-1, 1, 1, 1), frame.flip(-1), frame)
         return frame, boxes, labels
 
 
