@@ -10,7 +10,7 @@ import os
 import re
 
 from PIL import Image
-from torch import nn, jit
+from torch import nn
 from torch.utils.data import Dataset
 
 from torchvision import transforms as T
@@ -41,11 +41,8 @@ class FolderSet(Dataset):
         self.rootdir = rootdir
         self.transform = transform
 
-        if isinstance(ttransform, nn.Module):
-            if isinstance(ttransform, jit.ScriptModule): self.ttransform = ttransform
-            else: self.ttransform = jit.script(ttransform)
-        else:
-            self.ttransform = None
+        # NOTE: eager module (no compilation): datasets are pickled for the DataLoader workers.
+        self.ttransform = ttransform if isinstance(ttransform, nn.Module) else None
 
         rex = f"\\.({'|'.join(suffixes)})$"
         self.images = list(i for i in os.listdir(rootdir) if re.findall(rex, i))

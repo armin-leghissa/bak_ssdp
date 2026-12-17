@@ -33,7 +33,7 @@ class SSDEncoding0(nn.Module):
         self.threshold = threshold
         self.v0, self.v1 = variances
 
-    def forward(self, boxes, labels):
+    def forward(self, boxes:t.Tensor, labels:t.Tensor):
         """
         Parameters
         ----------
@@ -61,7 +61,7 @@ class SSDEncoding0(nn.Module):
 
         # find max overlaps which has to happen separated by dimensions
         overlaps = overlaps.view(B,M,-1)
-        maxPriorOverlap, iP = overlaps.max(2) # BxM
+        iP = overlaps.argmax(2) # BxM
         maxTruthOverlap, iT = overlaps.max(1) # BxP
 
         # align indices to BM and BP addressing and flatten
@@ -69,31 +69,30 @@ class SSDEncoding0(nn.Module):
         st = t.linspace(0, M*(B-1), B, dtype=t.int64, device=dev)
         iP.permute(1,0).add_(sp)
         iT.permute(1,0).add_(st)
-        maxPriorOverlap = maxPriorOverlap.flatten()
         maxTruthOverlap = maxTruthOverlap.flatten()
         iP = iP.flatten() # BM
         iT = iT.flatten() # BP
 
-        # ensure every gt matches with its prior of max overlap (excluding padded ones)
+        # ensure every gt matches with its prior of max overlap. padded gt (label 0) is redirected to a dummy slot
+        # (index BP) instead of being removed: fixed shapes, no data dependent sizes (torch.compile).
         valid = (labels > 0)
-        maxPriorOverlap = maxPriorOverlap[valid]
-        iP = iP[valid]
-        idx = t.arange(0, B*M, dtype=t.int64, device=dev)[valid]
+        iP = t.where(valid, iP, B*P)
+        idx = t.arange(0, B*M, dtype=t.int64, device=dev)
+        maxTruthOverlap = t.cat((maxTruthOverlap, maxTruthOverlap.new_zeros(1)))
+        iT = t.cat((iT, iT.new_zeros(1)))
         maxTruthOverlap[iP] = 2.0
         iT[iP] = idx
+        maxTruthOverlap, iT = maxTruthOverlap[:-1], iT[:-1]
 
-        # construct output tensors
-        lout = t.zeros(P*B, dtype=t.uint8, device=dev)
-        bout = self.priors.repeat(B, 1)
-        # ccwh elements of priors for final encoding step
-        pcc = (bout[:, :2] + bout[:, 2:]) / 2
-        pwh = bout[:, 2:] - bout[:, :2]
+        # priors, ccwh elements for the final encoding step
+        priors = self.priors.repeat(B, 1)
+        pcc = (priors[:, :2] + priors[:, 2:]) / 2
+        pwh = priors[:, 2:] - priors[:, :2]
 
-        # filter IoU > threshold, copy ground truth
+        # IoU > threshold: ground truth, otherwise background (prior box, label 0)
         mask = (maxTruthOverlap > self.threshold)
-        iT = iT[mask]
-        lout[mask] = labels[iT]
-        bout[mask, :] = boxes[iT, :]
+        lout = t.where(mask, labels[iT], 0).to(t.uint8)
+        bout = t.where(mask.unsqueeze(1), boxes[iT], priors)
 
         # convert boxes to ccwh format
         cc = (bout[:, :2] + bout[:, 2:]) / 2

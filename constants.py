@@ -13,5 +13,5 @@ This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 NORM_MEAN=(0.485, 0.456, 0.406)
 NORM_STD =(0.229, 0.224, 0.225)
 
-# whether to enable debugging (switches off jit optimization)
+# whether to enable debugging (switches off the optimization by torch.compile)
 DEBUG=True

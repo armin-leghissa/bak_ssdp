@@ -18,7 +18,6 @@ from util.visual import plotBBoxesGT
 from util.timing import PTimer
 
 from torch.utils.data import DataLoader
-from torch import jit
 import torch as t
 
 
@@ -36,8 +35,8 @@ priors = defaultboxes.ltrb(**config.SSD300_Coco)
 encoder0 = SSDEncoding0(priors)
 encoder1 = SSDEncoding1(priors, threshold=0.45)
 
-encoder0 = jit.script(encoder0)
-encoder1 = jit.script(encoder1)
+# NOTE: SSDEncoding1 stays eager: data dependent shapes (boolean indexing), a recompilation per batch.
+encoder0 = t.compile(encoder0, dynamic=False)
 
 loss = SSDLoss()
 

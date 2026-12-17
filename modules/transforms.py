@@ -9,12 +9,79 @@ This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 
 import constants as C
 
-from typing import Tuple
+from typing import Sequence, Tuple
 
 import torch
 from torch import nn, Tensor
 from torchvision import transforms as T
 from torchvision.transforms import functional as F
+# NOTE: private torchvision functions, the hsv conversion of its ColorJitter (pure tensor arithmetic)
+from torchvision.transforms import _functional_tensor as FT
+
+
+class ColorJitter(nn.Module):
+    """
+    Randomly change brightness, contrast, saturation and hue of a batch of images, in random order.
+
+    Same as torchvision.transforms.ColorJitter (formulas, ranges, random draws and their order, one set of factors
+    per call), but the factors and the order are tensors, applied without python control flow: compatible with
+    torch.compile (torchvision's python float factors are specialized as constants, a recompilation per call).
+    Brightness, contrast and saturation are blends f*img + (1-f)*ref with different references (0, mean gray,
+    gray), so each step is one blend with the reference and factor of its adjustment (f=1: identity). The hue
+    shift is not a blend: the steps before its position are applied, then the hue shift, then the steps after.
+    """
+    def __init__(self, brightness:float=0., contrast:float=0., saturation:float=0., hue:float=0.):
+        """
+        Parameters
+        ----------
+        brightness, contrast, saturation : float, optional
+            Factor range [max(0, 1-x), 1+x], 0 switches the adjustment off. The default is 0.
+        hue : float, optional
+            Hue shift range [-x, x], x in [0, 0.5], 0 switches the adjustment off. The default is 0.
+        """
+        super().__init__()
+        r = lambda x: (max(0., 1.-x), 1.+x) if x > 0 else None
+        self.ranges = (r(brightness), r(contrast), r(saturation), (-hue, hue) if hue > 0 else None)
+
+    def forward(self, img:Tensor):
+        # random draws on the cpu generator, as torchvision: order, then the factors of the active adjustments
+        order = torch.randperm(4)
+        draws = [torch.ones(1) if r is None else torch.empty(1).uniform_(r[0], r[1]) for r in self.ranges]
+        order, factors = order.to(img.device), torch.cat(draws).to(img.device)
+
+        # blend factor per step (1 for the hue step and inactive adjustments), position of the hue step
+        f = torch.where(order == 3, 1., factors.gather(0, order.clamp(max=2)))
+        hpos = (order == 3).int().argmax()
+        steps = torch.arange(4, device=img.device)
+
+        img = self._blends(img, order, torch.where(steps < hpos, f, 1.))
+        if self.ranges[3] is not None:
+            h, s, v = FT._rgb2hsv(img).unbind(dim=-3)
+            img = FT._hsv2rgb(torch.stack(((h + factors[3]) % 1.0, s, v), dim=-3))
+        return self._blends(img, order, torch.where(steps > hpos, f, 1.))
+
+    @staticmethod
+    def _blends(img:Tensor, order:Tensor, f:Tensor):
+        """Blend steps in the given order (0: brightness, 1: contrast, 2: saturation, 3: none), factors per step."""
+        for k, fk in zip(order.unbind(), f.unbind()):
+            gray = _grayscale(img)
+            ref = torch.where(k == 0, 0., torch.where(k == 1, gray.mean(dim=(-3, -2, -1), keepdim=True), gray))
+            img = _blend(img, ref, fk)
+        return img
+
+    def __repr__(self):
+        return f'{self.__class__.__name__}(ranges={self.ranges})'
+
+
+def _blend(img1:Tensor, img2:Tensor, ratio:Tensor):
+    """Blend of two float images in [0, 1], as torchvision."""
+    return (ratio * img1 + (1.0 - ratio) * img2).clamp(0, 1)
+
+
+def _grayscale(img:Tensor):
+    """Luma of rgb images, ...x1xHxW: ITU-R BT.601 coefficients (0.2989 truncated, as torchvision)."""
+    r, g, b = img.unbind(dim=-3)
+    return (0.2989 * r + 0.587 * g + 0.114 * b).unsqueeze(dim=-3)
 
 
 class RandomNoiseBlend(nn.Module):
@@ -46,6 +113,32 @@ class RandomNoiseBlend(nn.Module):
 
     def __repr__(self):
         return  f'{self.__class__.__name__}(factor={self.factor}, p={self.p})'
+
+
+class Normalize(nn.Module):
+    """
+    Normalize float images, ...xCxHxW, per channel: (x - mean) / std, as torchvision.transforms.Normalize.
+
+    Without torchvision's check of std for zeros, a data dependent branch (graph break in torch.compile).
+    """
+    def __init__(self, mean:Sequence[float], std:Sequence[float]):
+        """
+        Parameters
+        ----------
+        mean, std : sequence of float
+            Mean and standard deviation per channel, std must not contain zeros.
+        """
+        super().__init__()
+        assert all(v != 0 for v in std), 'std must not contain zeros'
+        self.values = (tuple(mean), tuple(std))
+        self.register_buffer('mean', torch.tensor(mean).view(-1, 1, 1), persistent=False)
+        self.register_buffer('std', torch.tensor(std).view(-1, 1, 1), persistent=False)
+
+    def forward(self, x:Tensor):
+        return (x - self.mean.to(x.device)) / self.std.to(x.device)
+
+    def __repr__(self):
+        return f'{self.__class__.__name__}(mean={self.values[0]}, std={self.values[1]})'
 
 
 class FloatImage(nn.Module):
@@ -307,7 +400,7 @@ class SSDEvalPP(nn.Module):
         super().__init__()
         self.convert = SSDFloatImage(device='cuda')
         self.getlabels = labelSelection(getlabels)
-        self.normalize=T.Normalize(mean=C.NORM_MEAN, std=C.NORM_STD)
+        self.normalize = Normalize(mean=C.NORM_MEAN, std=C.NORM_STD)
 
     def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
         frame, boxes, labels = self.convert(x)
@@ -328,9 +421,9 @@ class SSDTrainPP(nn.Module):
         self.getlabels = labelSelection(getlabels)
         self.mirror = SSDRandomMirror(p=0.5)
         # parameters taken from NVIDIA's SSDv1.1 project
-        self.jitter = T.ColorJitter(brightness=0.125, contrast=0.5, saturation=0.5, hue=0.05)
+        self.jitter = ColorJitter(brightness=0.125, contrast=0.5, saturation=0.5, hue=0.05)
         self.noise = RandomNoiseBlend(factor=0.2, p=0.5)
-        self.normalize=T.Normalize(mean=C.NORM_MEAN, std=C.NORM_STD)
+        self.normalize = Normalize(mean=C.NORM_MEAN, std=C.NORM_STD)
 
     def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
         frame, boxes, labels = self.convert(x)

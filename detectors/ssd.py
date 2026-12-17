@@ -28,11 +28,10 @@ import math
 import numpy as np
 
 import torch
-from torch import nn, jit
+from torch import nn
 from torch.utils.data import DataLoader
 from torch.optim import AdamW
 from torch.optim.lr_scheduler import LambdaLR
-from torchvision import transforms as T
 
 
 # Extractor with processors with (mostly) original parameters,
@@ -44,14 +43,14 @@ defaultExtractor = dict(
 )
 
 
-def setTrainMode(module):
+def setTrainMode(module:nn.Module):
     """
     Put a module into training mode, but keep frozen batch norm layers in eval mode.
 
     A batch norm layer with frozen parameters (requires_grad=False) belongs to a frozen
     part of the network, e.g. the pretrained backbone. In training mode its running
     statistics would still be overwritten by the training batches, so it stays in eval mode.
-    Works for eager and jit-scripted modules.
+    Works for eager and compiled modules.
 
     Parameters
     ----------
@@ -60,8 +59,7 @@ def setTrainMode(module):
     """
     module.train()
     for m in module.modules():
-        name = getattr(m, 'original_name', type(m).__name__)
-        if name.startswith('BatchNorm') and not any(p.requires_grad for p in m.parameters()):
+        if isinstance(m, nn.modules.batchnorm._BatchNorm) and not any(p.requires_grad for p in m.parameters()):
             m.eval()
 
 
@@ -73,7 +71,7 @@ class SSDDetector():
     """
     def __init__(
             self,
-            preprocess=T.Normalize(mean=C.NORM_MEAN, std=C.NORM_STD),
+            preprocess=TT.Normalize(mean=C.NORM_MEAN, std=C.NORM_STD),
             extractor=None,
             modelfile=env.SSD300,
             network=N.SSD300(),
@@ -107,10 +105,10 @@ class SSDDetector():
         process.cuda()
         process.eval()
 
-        # perform jit compiling and inference specific optimizations
+        # compile (lazily, at the first run) with inference specific optimizations: freezing folds the fixed
+        # weights into the graph (constant folding, e.g. batch norm into convolutions).
         if optimized:
-            process = jit.script(process)
-            self.process = jit.optimize_for_inference(process)
+            self.process = torch.compile(process, options={'freezing': True})
         else:
             self.process = process
 
@@ -280,12 +278,13 @@ class SSDTrainer:
         trainpipeline.cuda()
         evalpipeline.cuda()
 
-        # optimizing where applicable.
-        # NOTE: the eval pipeline must not be frozen (e.g. by jit.optimize_for_inference):
-        # freezing clones the network, so evaluation would use outdated weights.
+        # compile (lazily, at the first call), static shapes: the smaller last test batch is compiled once more.
+        # NOTE: the eval pipeline must not be frozen (inductor freezing, as in the detector): freezing folds the
+        # weights into the graph as constants, so evaluation would use outdated weights.
+        # NOTE: no CUDA graphs (mode='reduce-overhead'): both pipelines share the network.
         if self.optimized:
-            self.trainpipeline = jit.script(trainpipeline)
-            self.evalpipeline = jit.script(evalpipeline)
+            self.trainpipeline = torch.compile(trainpipeline, dynamic=False)
+            self.evalpipeline = torch.compile(evalpipeline, dynamic=False)
         else:
             self.trainpipeline = trainpipeline
             self.evalpipeline = evalpipeline

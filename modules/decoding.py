@@ -233,6 +233,9 @@ class MultiLabelNMS(nn.Module):
         # maximum number of detections per image
         self.maxdet = max_output
 
+    # NOTE: excluded from torch.compile: score filtering, NMS and the limit per image yield data dependent sizes
+    # (graph breaks, recompilations, a synchronization anyway); compiled it was slower than eager.
+    @t.compiler.disable
     def forward(self, x:Tuple[t.Tensor, t.Tensor]):
         """
         Performs NMS algorithm, class wise or across classes (see classwise), in a batched manner.
@@ -318,6 +321,9 @@ class SingleLabelNMS(nn.Module):
         # maximum number of detections per image
         self.maxdet = topk
 
+    # NOTE: excluded from torch.compile: score filtering, NMS and the limit per image yield data dependent sizes
+    # (graph breaks, recompilations, a synchronization anyway); compiled it was slower than eager.
+    @t.compiler.disable
     def forward(self, x:Tuple[t.Tensor, t.Tensor]):
         """
         Performs NMS algorithm across classes in a batched manner.

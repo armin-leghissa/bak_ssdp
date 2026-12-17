@@ -85,6 +85,9 @@ class DetectionMetrics(nn.Module):
         pvalid = t.zeros(B*D, dtype=t.bool, device=boxes.device).index_fill_(0, pos, True)
         return pboxes.view(B, D, 4), plabels.view(B, D), pconfs.view(B, D), pvalid.view(B, D)
 
+    # NOTE: excluded from torch.compile: the matching loop is sequential, its length (detections after NMS) is
+    # data dependent (recompilations, unrolling), the gain would be negligible (evaluation only).
+    @t.compiler.disable
     def forward(self, preds:Tuple[Tensor, Tensor], targets:Tuple[Tensor, Tensor]):
         """
         Match the detections of one batch and accumulate the results.

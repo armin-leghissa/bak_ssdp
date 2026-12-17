@@ -154,8 +154,8 @@ def benchmarkDetectors(n=20, warmup=7):
     Summary:
     ---------------------------------
     exec ssd300 unoptimized  : {t1:.02f} ms
-    exec ssd300 jit compiled : {t2:.02f} ms
-    exec ssd301 jit compiled : {t21:.02f} ms
+    exec ssd300 compiled     : {t2:.02f} ms
+    exec ssd301 compiled     : {t21:.02f} ms
     ---------------------------------
     difference 300           : {diff1:.02f} ms
     difference 301           : {diff2:.02f} ms
@@ -179,7 +179,7 @@ def run(i, detector=detector2):
 
 
 def main():
-    #benchmarkDecoding()
+    benchmarkDecoding()
     benchmarkDetectors()
     #run(7)
     #pass
