@@ -5,9 +5,7 @@ This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 """
 
 from detectorsorig.base import Detector
-from original.src.model import SSD300, ResNet
-from original.src.utils import dboxes300_coco, Encoder
-from original.dle.inference import prepare_input
+from detectorsorig.util import SSD300, ResNet, dboxes300_coco, Encoder, prepare_input
 
 import env
 import torch
@@ -25,7 +23,7 @@ class DetectorSSD(Detector):
 
     def __init__(self, modelfile=env.SSD300_ORIGINAL, precision='fp32', accelerated=True):
         super().__init__(precision, accelerated)
-        self.ssd300 = SSD300(backbone=ResNet("resnet50"))
+        self.ssd300 = SSD300(backbone=ResNet())
 
         # load weights and labels from model file .
         # it is simply a state-dict, which stores weights, biases (tensors) for the cnn layers,
@@ -50,9 +48,12 @@ class DetectorSSD(Detector):
         # set model to classify mode
         self.ssd300.eval()
 
+        # default boxes and decoder (NMS) are fixed: create them once, not per decode call
+        self.encoder = Encoder(dboxes300_coco())
+
 
     def labels(self):
-        return DetectorSSD.classlabels;
+        return DetectorSSD.classlabels
 
 
     def prepare(self, uris):
@@ -82,14 +83,9 @@ class DetectorSSD(Detector):
 
 
     def decode(self, detections, treshold=0.4):
-        # create default boxes (this proces does not need to run on gpu??)
-        # NOTE encoder and default boxes can be reused.
-        dboxes = dboxes300_coco()
-        encoder = Encoder(dboxes)
-
-        # "decode" the result - what exactly does that mean? what is "criteria=0.5"?
+        # decode boxes and scores, NMS per image and class (criteria: IoU treshold), at most max_output per image
         ploc, plabel = [val.float() for val in detections]
-        results = encoder.decode_batch(ploc, plabel, criteria=0.5, max_output=20)
+        results = self.encoder.decode_batch(ploc, plabel, criteria=0.5, max_output=20)
         results = [[pred.detach().cpu().numpy() for pred in predictions] for predictions in results]
 
         # filter the results with highest confidences

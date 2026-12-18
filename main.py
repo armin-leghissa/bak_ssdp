@@ -57,3 +57,8 @@ def classify(ssd, location=env.DATA_TRAFFIC, treshold=0.4):
     inputs, results = ssd.process(uris, treshold)
     if isinstance(ssd, PerfDetector): ssd.printstats()
     show_results(inputs, results, ssd.labels())
+
+
+if __name__ == "__main__":
+    # classify the example images (TestTraffic) with NVIDIA's original SSD300 and print the timings
+    classify(PerfDetector(DetectorSSD()))
