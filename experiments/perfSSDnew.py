@@ -14,7 +14,7 @@ import env
 
 from detectors.ssd import SSDDetector
 from detectors import config, defaultboxes
-from data.simple import FolderSet2
+from data.simple import FolderSet
 from modules import transforms as TT
 from modules import decoding as D
 from modules import networks as N
@@ -63,7 +63,7 @@ def benchmarkDecoding(n=20, warmup=5):
     # detectors without extractor (decoding, nms, postprocessing)
     detector0 = SSDDetector(extractor=[], optimized=True)
     detector01 = SSDDetector(extractor=[], optimized=True, modelfile=env.SSD301, network=N.SSD301())
-    data = FolderSet2(env.DATA_SSD300, transform=datapp)
+    data = FolderSet(env.DATA_SSD300, transform=datapp)
 
     decode = D.BBoxDecode(defaultboxes.xywh(**config.SSD300_Coco)).cuda()
     nms0 = D.FilterNMS0()
@@ -159,7 +159,7 @@ def run(i):
     Simply run and plot samples from a simple dataset, utilizing the optimized detector.
     """
     detector = SSDDetector(optimized=True)
-    data = FolderSet2(env.DATA_SSD300, transform=datapp)
+    data = FolderSet(env.DATA_SSD300, transform=datapp)
     im, _ = data[i]
     duration = PTimer()
     duration.begin()

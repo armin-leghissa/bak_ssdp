@@ -253,7 +253,7 @@ class SSDTrainer:
         attribute = A.index(self.parameters.attribute)
         trainpipeline = CC.SSDPipeline(
             TT.SSDTrainPP(getlabels=attribute),
-            E.SSDEncoding0(priors),
+            E.SSDEncoding(priors),
             self.network,
             L.SSDLoss()
         )
@@ -267,7 +267,7 @@ class SSDTrainer:
         )
         evalpipeline = CC.SSDEvalPipeline(
             TT.SSDEvalPP(getlabels=attribute),
-            E.SSDEncoding0(priors),
+            E.SSDEncoding(priors),
             self.network,
             L.SSDLoss(),
             metric

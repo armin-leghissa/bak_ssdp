@@ -24,9 +24,7 @@ from detectorsorig.util import prepare_input
 from matplotlib import pyplot as plt
 from matplotlib import patches
 
-#from detectors.simple import SSD
 from detectorsorig.ssd import DetectorSSD
-from detectorsorig.perf import PerfDetector
 
 
 def show_results(images, results, labels):
@@ -64,7 +62,6 @@ def classify(ssd, location=env.DATA_TRAFFIC, treshold=0.4):
         return -1
 
     inputs, results = ssd.process(uris, treshold)
-    if isinstance(ssd, PerfDetector): ssd.printstats()
     show_results(inputs, results, ssd.labels())
 
 

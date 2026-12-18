@@ -12,7 +12,7 @@ from torch import nn
 from torchvision import ops as O
 
 
-class SSDEncoding0(nn.Module):
+class SSDEncoding(nn.Module):
     """
     Batch capable SSD encoding, inspired by original implementation, NVIDIA's SSD300v1.1.
     See also: https://github.com/amdegroot/ssd.pytorch/blob/master/layers/box_utils.py
@@ -97,90 +97,6 @@ class SSDEncoding0(nn.Module):
         # convert boxes to ccwh format
         cc = (bout[:, :2] + bout[:, 2:]) / 2
         wh = bout[:, 2:] - bout[:, :2]
-
-        # encode boxes utilizing variances
-        cc = (cc - pcc) / (self.v0 * pwh)
-        wh = t.log(wh/pwh) / self.v1
-        bout[:, :2], bout[:, 2:] = cc, wh
-
-        # loss expects formats: Bx4xP, BxP.
-        # NOTE: bout holds one row per prior (BPx4), so it must be transposed, view(B, 4, P) would mix up priors and coordinates.
-        return bout.view(B, P, 4).transpose(1, 2).contiguous(), lout.view(B, P)
-
-
-class SSDEncoding1(nn.Module):
-    """
-    Batch capable SSD encoding, alternative, simplified implementation.
-    NOTE: this algorithm is experimental and produces different results.
-    See also: https://github.com/amdegroot/ssd.pytorch/blob/master/layers/box_utils.py
-    """
-    def __init__(self, priors, threshold=0.5, variances=(0.1, 0.2)):
-        """
-        Parameters
-        ----------
-        priors : FloatTensor, Px4, ltrb, relative
-            The precalculated prior boxes.
-        threshold : float, optional
-            Overlap threshold for matching boxes. The default is 0.5.
-        variances : Tuple[float, float]
-            Box variances for encoding. The default is (0.1, 0.2).
-        """
-        super().__init__()
-        self.register_buffer('priors', priors, persistent=False)
-        self.threshold = threshold
-        self.v0, self.v1 = variances
-
-    def forward(self, boxes, labels):
-        """
-        Parameters
-        ----------
-        boxes : FloatTensor
-            bounding boxes: BxMx4, ltrb, relative.
-        labels : ByteTensor
-            class indices: BxM.
-
-        Returns
-        -------
-        boxes : FloatTensor
-            Bx4xP, ccwh, encoded.
-        labels : ByteTensor
-            BxP.
-        """
-        # Batchsize, Maxsize (from padding) and Priors (count for one image)
-        B, M = boxes.shape[:2]
-        P = self.priors.shape[0]
-        dev = self.priors.device
-
-        # box_iou takes BMx4 tensors, returns BMxP tensors
-        boxes = boxes.view(-1, 4)
-        labels = labels.flatten()
-        overlaps = O.box_iou(boxes, self.priors)
-
-        # find max overlaps which has to happen separated by dimensions
-        overlaps = overlaps.view(B,M,-1)
-        maxPriorOverlap, iP = overlaps.max(2) # BxM
-        maxPriorOverlap = maxPriorOverlap.flatten()
-        # shift indices batch-wise by P
-        shift = t.linspace(0, P*(B-1), B, dtype=t.int64, device=dev)
-        iP.permute(1,0).add_(shift)
-        iP = iP.flatten()
-
-        # construct output tensors
-        lout = t.zeros(P*B, dtype=t.uint8, device=dev)
-        bout = self.priors.repeat(B, 1)
-        # ccwh elements of priors for final encoding step
-        pcc = (bout[:, :2] + bout[:, 2:]) / 2
-        pwh = bout[:, 2:] - bout[:, :2]
-
-        # filter IoU > threshold and set data from ground truth
-        mask = (maxPriorOverlap > self.threshold) # BM
-        iP = iP[mask]
-        lout[iP] = labels[mask]
-        bout[iP,:] = boxes[mask,:]
-
-        #convert boxes to ccwh format
-        cc = (bout[:,:2] + bout[:,2:])/2
-        wh = bout[:,2:] - bout[:,:2]
 
         # encode boxes utilizing variances
         cc = (cc - pcc) / (self.v0 * pwh)

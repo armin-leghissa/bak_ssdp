@@ -75,32 +75,3 @@ class Detector:
         for child in module.children():
             self._batchnorm_to_float(child)
         return module
-
-
-
-class ProxyDetector(Detector):
-    """
-    Base class for detector proxies, which simply delegate to an actual detector.
-    This is meant for statistic purposes or similar.
-    """
-
-
-    def __init__(self, detector):
-        super().__init__(detector.precision, detector.accelerated)
-        self.detector = detector
-
-
-    def labels(self):
-        return self.detector.labels()
-
-
-    def prepare(self, uris):
-        return self.detector.prepare(uris)
-
-
-    def classify(self, tensor):
-        return self.detector.classify(tensor)
-
-
-    def decode(self, detections, treshold=0.4):
-        return self.detector.decode(detections, treshold)

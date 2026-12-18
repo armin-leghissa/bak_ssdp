@@ -261,36 +261,3 @@ def plotValues(xs, *ys, xlab=None, ylab=None, title=None, ylim=None, y2=None, y2
     else:
         plot.close(fig)
         mp.Process(target=_showValues, args=(xs, *ys), kwargs=kwargs).start()
-
-
-def plotTrainStats(xs, stats, labels=None, title=None, inline=False):
-    """
-    Print training stats for an arbitrary number of training runs.
-    Each training run consists of an array of losses and accuracies against epochs.
-
-    Parameters
-    ----------
-    xs : list
-        Epochs on x axis.
-    stats : list
-        Tuples of losses and accuracies.
-    labels : list, optional
-        List of labels. The default is None.
-    title : str, optional
-        Main title. The default is None.
-    inline : bool, optional
-        Whether to show labels in a line or in a column. The default is False.
-    """
-    fig, (ax0, ax1) = plot.subplots(2, 1, sharex=True)
-    for (loss, acc) in stats:
-        ax0.plot(xs, loss)
-        ax1.plot(xs, acc)
-    ax0.set_ylabel("Loss")
-    ax1.set_ylabel("Accuracy")
-    ax1.set_xlabel("Epochs")
-    ax0.grid()
-    ax1.grid()
-    if labels: ax0.legend(labels=labels, loc='upper right', ncol=(len(stats) if inline else 1))
-    if title: plot.suptitle(title)
-    plot.subplots_adjust(hspace=.1)
-    plot.show()

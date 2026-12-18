@@ -10,7 +10,7 @@ This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 import env
 
 from detectors.ssd import SSDDetector
-from data.simple import FolderSet2
+from data.simple import FolderSet
 from data.pdestre import PDESTREImg, L, A
 from modules import transforms as TT
 from modules import containers as C
@@ -49,7 +49,7 @@ datapp_pi = C.Sequential(
 )
 
 detector = SSDDetector(modelfile=env.SSD301, network=N.SSD301())
-data_si = FolderSet2(env.DATA_SSD300, transform=datapp_si)
+data_si = FolderSet(env.DATA_SSD300, transform=datapp_si)
 data_pv = PDESTREImg(env.DATA_PDESTRE, transform=datapp_pv)
 data_pi = PDESTREImg(env.DATA_PDESTRE, transform=datapp_pi)
 

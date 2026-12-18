@@ -12,7 +12,7 @@ from detectors import config, defaultboxes
 from data.pdestre import PDESTREImg, PDESTREVid, M, L, A
 from modules import containers as C
 from modules import transforms as TT
-from modules.encoding import SSDEncoding0, SSDEncoding1
+from modules.encoding import SSDEncoding
 from modules.loss import SSDLoss
 from util.visual import plotBBoxesGT
 from util.timing import PTimer
@@ -31,12 +31,7 @@ ttrain = C.Sequential(
 # prior boxes: ltrb, relative (also used for visualizing the assignments in testByRealData())
 priors = defaultboxes.ltrb(**config.SSD300_Coco)
 
-# for the original, for pedestrians not ideal box configuration, a smaller threshold performs better.
-encoder0 = SSDEncoding0(priors)
-encoder1 = SSDEncoding1(priors, threshold=0.45)
-
-# NOTE: SSDEncoding1 stays eager: data dependent shapes (boolean indexing), a recompilation per batch.
-encoder0 = t.compile(encoder0, dynamic=False)
+encoder = t.compile(SSDEncoding(priors), dynamic=False)
 
 loss = SSDLoss()
 
@@ -136,7 +131,7 @@ def testBySampeData():
     ], dtype=t.uint8)
 
     # test encoding using testdata
-    encode = SSDEncoding0(priors)
+    encode = SSDEncoding(priors)
     b,c = encode(batch, labels)
     print("Encoded:")
     print(b)
@@ -161,7 +156,7 @@ def testBySampeData():
     print(dist)
 
 
-def testByRealData(encoder=encoder0):
+def testByRealData(encoder=encoder):
     # test encoding using real data
     i = -1
     for out in ldtest:
@@ -211,7 +206,7 @@ def testLdTrain():
         print("Boxes:", b.shape)
         print("Class:", c.shape)
         print()
-        b, c = encoder0(b, c)
+        b, c = encoder(b, c)
         print("Image:", f.shape)
         print("Boxes:", b.shape)
         print("Class:", c.shape)
