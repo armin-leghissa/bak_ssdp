@@ -62,7 +62,7 @@ def benchmarkDecoding(n=20, warmup=5):
     """
     # detectors without extractor (decoding, nms, postprocessing)
     detector0 = SSDDetector(extractor=[], optimized=True)
-    detector01 = SSDDetector(extractor=[], optimized=True, modelfile=env.SSD301, network=N.SSD301())
+    detector01 = SSDDetector(extractor=[], optimized=True, modelfile=env.SSD301, network=N.SSD301)
     data = FolderSet(env.DATA_SSD300, transform=datapp)
 
     decode = D.BBoxDecode(defaultboxes.xywh(**config.SSD300_Coco)).cuda()
@@ -136,7 +136,7 @@ def benchmarkDetectors(n=10, batch=20):
     for name, modelfile, network in (('SSD300', env.SSD300, N.SSD300), ('SSD301', env.SSD301, N.SSD301)):
         t = []
         for optimized in (False, True):
-            detector = SSDDetector(extractor=originalExtractor(), modelfile=modelfile, network=network(),
+            detector = SSDDetector(extractor=originalExtractor(), modelfile=modelfile, network=network,
                                    optimized=optimized)
             t += [timeDetector(detector, single), timeDetector(detector, batches)]
         rows.append(f"    {name}  | {t[0]:8.2f} | {t[2]:8.2f} | {t[1]:8.2f} | {t[3]:8.2f}")

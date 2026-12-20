@@ -9,23 +9,7 @@ This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 
 import torch
 from torch import nn
-from torchvision.models.resnet import resnet18, resnet34, resnet50, resnet101, resnet152, \
-                                      ResNet18_Weights, ResNet34_Weights, ResNet50_Weights, ResNet101_Weights, ResNet152_Weights
-from enum import IntEnum, auto, unique
-
-
-@unique
-class Learning(IntEnum):
-    NoLearning = 0
-    Heads = auto()
-    Features = auto()
-    #Complete = auto()
-
-    def __str__(self):
-        return self.name[0].lower()
-
-    def __repr__(self):
-        return self.name
+from torchvision.models import get_model
 
 
 class ResNet(nn.Module):
@@ -33,26 +17,26 @@ class ResNet(nn.Module):
     Original SSD300v1.1 ResNet backbone by NVIDIA.
     It serves as the common feature extractor for other networks.
     """
-    def __init__(self, backbone='resnet50', backbone_path=None):
-        super().__init__()
-        if backbone == 'resnet18':
-            backbone = resnet18(weights=ResNet18_Weights.DEFAULT) if not backbone_path else resnet18()
-            self.out_channels = [256, 512, 512, 256, 256, 128]
-        elif backbone == 'resnet34':
-            backbone = resnet34(weights=ResNet34_Weights.DEFAULT) if not backbone_path else resnet34()
-            self.out_channels = [256, 512, 512, 256, 256, 256]
-        elif backbone == 'resnet50':
-            backbone = resnet50(weights=ResNet50_Weights.DEFAULT) if not backbone_path else resnet50()
-            self.out_channels = [1024, 512, 512, 256, 256, 256]
-        elif backbone == 'resnet101':
-            backbone = resnet101(weights=ResNet101_Weights.DEFAULT) if not backbone_path else resnet101()
-            self.out_channels = [1024, 512, 512, 256, 256, 256]
-        else:  # backbone == 'resnet152':
-            backbone = resnet152(weights=ResNet152_Weights.DEFAULT) if not backbone_path else resnet152()
-            self.out_channels = [1024, 512, 512, 256, 256, 256]
-        if backbone_path:
-            backbone.load_state_dict(torch.load(backbone_path))
+    OUT_CHANNELS = {
+        'resnet18':  [256, 512, 512, 256, 256, 128],
+        'resnet34':  [256, 512, 512, 256, 256, 256],
+        'resnet50':  [1024, 512, 512, 256, 256, 256],
+        'resnet101': [1024, 512, 512, 256, 256, 256],
+        'resnet152': [1024, 512, 512, 256, 256, 256],
+    }
 
+    def __init__(self, name:str='resnet50', weights=None):
+        """
+        Parameters
+        ----------
+        name : str, optional
+            torchvision ResNet variant, a key of OUT_CHANNELS. The default is 'resnet50'.
+        weights : optional
+            torchvision weights of the variant (enum or name), None for no pretrained weights. The default is None.
+        """
+        super().__init__()
+        self.out_channels = ResNet.OUT_CHANNELS[name]
+        backbone = get_model(name, weights=weights)
         self.feature_extractor = nn.Sequential(*list(backbone.children())[:7])
 
         conv4_block1 = self.feature_extractor[-1][0]
@@ -70,10 +54,11 @@ class SSD300(nn.Module):
     Original SSD300v1.1 network by NVIDIA.
     It has been modified to be compatible with jit compiling by omitting unsupported python constructs.
     """
-    def __init__(self, backbone=ResNet('resnet50')):
+    def __init__(self, nlabels:int=81, backbone:nn.Module=None):
         super().__init__()
-        self.feature_extractor = backbone
-        self.label_num = 81  # number of COCO classes
+        # NOTE: no default instance as argument: it would be created at import and shared by all networks.
+        self.feature_extractor = backbone if backbone is not None else ResNet()
+        self.label_num = nlabels  # 81: number of COCO classes, including background
         self.num_defaults = [4, 6, 6, 6, 4, 4]
         self.additional_blocks = nn.ModuleList()
         self.loc = nn.ModuleList()
@@ -84,8 +69,6 @@ class SSD300(nn.Module):
         for nd, oc in zip(self.num_defaults, self.feature_extractor.out_channels):
             self.loc.append(nn.Conv2d(oc, nd * 4, kernel_size=3, padding=1))
             self.conf.append(nn.Conv2d(oc, nd * self.label_num, kernel_size=3, padding=1))
-
-        self._init_weights()
 
     def _build_additional_features(self):
         input_size = self.feature_extractor.out_channels
@@ -110,12 +93,6 @@ class SSD300(nn.Module):
                 )
 
             self.additional_blocks.append(layer)
-
-    def _init_weights(self):
-        layers = [*self.additional_blocks, *self.loc, *self.conf]
-        for layer in layers:
-            for param in layer.parameters():
-                if param.dim() > 1: nn.init.xavier_uniform_(param)
 
     def forward(self, x):
         """
@@ -165,30 +142,23 @@ class SSD301(nn.Module):
     """
     Original SSD300v1.1 network by NVIDIA, but further optimized version.
     It has a simplified loop in forward() in order to foster execution speed.
-    It additionally supports internal init functions for several learning modes.
+    Construction, initialization and loading of weights are done by detectors.factory.createSSD().
     NOTE: simplification afforded change of parameters, so the model file is not compatible to the original one.
     """
-    def __init__(self, nlabels=81, npriors=(4, 6, 6, 6, 4, 4), backbone=ResNet('resnet50')):
+    def __init__(self, nlabels=81, npriors=(4, 6, 6, 6, 4, 4), backbone:nn.Module=None):
         super().__init__()
         self.nlabels = nlabels
         self.npriors = npriors
-        self.feature_blocks = nn.ModuleList((backbone,))
+        # NOTE: no default instance as argument: it would be created at import and shared by all networks.
+        self.feature_blocks = nn.ModuleList((backbone if backbone is not None else ResNet(),))
         self.loc = nn.ModuleList()
         self.conf = nn.ModuleList()
 
         self._build_additional_layers()
         self._build_regression_layers()
-        self._init_weights()
 
-    def _build_additional_layers(self, learning=Learning.NoLearning):
-        backbone = self.feature_blocks[0]
-        input_size = backbone.out_channels
-
-        if learning == Learning.Features:
-            self.feature_blocks = nn.ModuleList((backbone,))
-        elif learning == Learning.Heads:
-            return
-
+    def _build_additional_layers(self):
+        input_size = self.feature_blocks[0].out_channels
         for i, (input_size, output_size, channels) in enumerate(zip(input_size[:-1], input_size[1:], [256, 256, 128, 128, 128])):
             if i < 3:
                 layer = nn.Sequential(
@@ -211,25 +181,10 @@ class SSD301(nn.Module):
 
             self.feature_blocks.append(layer)
 
-    def _build_regression_layers(self, learning=Learning.NoLearning):
-        if learning != Learning.NoLearning:
-            self.loc = nn.ModuleList()
-            self.conf = nn.ModuleList()
+    def _build_regression_layers(self):
         for np, oc in zip(self.npriors, self.feature_blocks[0].out_channels):
             self.loc.append(nn.Conv2d(oc, np * 4, kernel_size=3, padding=1))
             self.conf.append(nn.Conv2d(oc, np * self.nlabels, kernel_size=3, padding=1))
-
-    def _init_weights(self, learning=Learning.NoLearning):
-        if learning == Learning.Heads:
-            layers = [*self.loc, *self.conf]
-        elif learning == Learning.Features:
-            # block 0 is the backbone and therefore excluded
-            layers = [*self.feature_blocks[1:], *self.loc, *self.conf]
-        else:
-            layers = []
-        for layer in layers:
-            for param in layer.parameters():
-                if param.dim() > 1: nn.init.xavier_uniform_(param)
 
     def forward(self, x):
         """

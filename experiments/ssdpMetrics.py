@@ -23,7 +23,7 @@ import env
 
 from data.pdestre import PDESTREImg, M, A
 from modules import transforms as TT
-from modules import networks as N
+from detectors.factory import createSSD, Learning
 from modules import decoding as D
 from modules import metrics as MT
 from detectors import config, defaultboxes
@@ -74,10 +74,8 @@ class Candidate:
         self.name = variant
         # the attribute is part of the snapshot name: '<mode>_<attribute>_e..-b..-l..-w..'
         self.attribute = variant.split('_')[1]
-        snapshot = t.load(env.getSSDPPath(variant))
-        classes = len(snapshot['labels'])
-        self.network = N.SSD301(nlabels=classes+1)
-        self.network.load_state_dict(snapshot['model'])
+        self.network, labels = createSSD(Learning.Inference, path=env.getSSDPPath(variant))
+        classes = len(labels)
         self.network.cuda().eval()
         self.preprocess = TT.SSDEvalPP(getlabels=A.index(self.attribute))
         decode = D.BBoxDecode(defaultboxes.xywh(**config.SSD300_PDESTRE))

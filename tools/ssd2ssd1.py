@@ -16,12 +16,11 @@ import torch
 
 from torch import nn
 from modules import networks as N
+from detectors.factory import createSSD, Learning
 
 
 # load original model as ssd300 (labels and parameters for now)
-network300 = N.SSD300()
-model300 = torch.load(env.SSD300)
-network300.load_state_dict(model300['model'])
+network300, labels = createSSD(Learning.Inference, path=env.SSD300, network=N.SSD300)
 
 # save model as ssd301
 feature_blocks = nn.ModuleList([network300.feature_extractor, *network300.additional_blocks.children()])
@@ -31,7 +30,7 @@ network300.feature_extractor = None
 # new dictionary wit currently only labels and parameters
 model301 = {
     'model':network300.state_dict(),
-    'labels':model300['labels'],
+    'labels':labels,
 }
 
 torch.save(model301, env.SSD301)

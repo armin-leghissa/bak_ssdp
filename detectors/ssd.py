@@ -11,7 +11,7 @@ import env
 import constants as C
 
 from detectors import defaultboxes, config
-from detectors.factory import SSDFactory
+from detectors.factory import createSSD, Learning
 from data.pdestre import A
 
 from modules import networks as N
@@ -74,15 +74,13 @@ class SSDDetector():
             preprocess=TT.Normalize(mean=C.NORM_MEAN, std=C.NORM_STD),
             extractor=None,
             modelfile=env.SSD300,
-            network=N.SSD300(),
+            network=N.SSD300,
             optimized=(not C.DEBUG)
         ):
         self.optimized = optimized
 
-        # load model
-        model = torch.load(modelfile)
-        network.load_state_dict(model['model'])
-        self.labels = model['labels']
+        # load model: network is the class, the factory constructs it
+        network, self.labels = createSSD(Learning.Inference, path=modelfile, network=network)
 
         # create processor pipeline
         process = nn.Sequential()
@@ -145,7 +143,7 @@ class Parameters:
             lr_start,
             lr_end=5e-5,
             warmup=300,
-            tmode=N.Learning.Features
+            tmode=Learning.Features
         ):
         """
         Parameters
@@ -164,10 +162,12 @@ class Parameters:
             Final learning rate of the cosine annealing, must not exceed lr_start. The default is 5e-5.
         warmup : int, optional
             Number of iterations (batches) of the linear warmup. The default is 300.
-        tmode : N.Learning, optional
-            Training mode, i.e. which layers are trained. The default is N.Learning.Features.
+        tmode : Learning, optional
+            Training mode, i.e. which layers are trained (see detectors.factory.createSSD()), not Inference.
+            The default is Learning.Features.
         """
         assert lr_end <= lr_start, f"lr_end ({lr_end}) must not exceed lr_start ({lr_start})"
+        assert tmode != Learning.Inference, "tmode must be a learning mode, not Inference"
 
         # hyperparameters
         self.epochs         = epochs
@@ -205,8 +205,9 @@ class Parameters:
 
 
 class SSDTrainer:
-    def __init__(self, basepath, trainset, testset, granularity=(50, 500), optimized=(not C.DEBUG)):
-        self.factory        = SSDFactory()
+    def __init__(self, basepath, trainset, testset, granularity=(50, 500), optimized=(not C.DEBUG), modelfile=env.SSD301):
+        # model file of the network construction (see detectors.factory.createSSD()), None: ImageNet backbone (Features)
+        self.modelfile      = modelfile
         self.network        = None
         self.labels         = None
         self.parameters     = None
@@ -220,11 +221,7 @@ class SSDTrainer:
 
     def _init_network(self):
         p = self.parameters
-        match p.tmode:
-            case N.Learning.Heads:
-                self.network, self.labels = self.factory.create4TrainHeads(p.attribute)
-            case N.Learning.Features:
-                self.network, self.labels = self.factory.create4TrainFeatures(p.attribute)
+        self.network, self.labels = createSSD(p.tmode, p.attribute, self.modelfile)
 
     def _check_datasets(self):
         """

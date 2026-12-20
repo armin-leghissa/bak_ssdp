@@ -36,7 +36,7 @@ encoder = t.compile(SSDEncoding(priors), dynamic=False)
 loss = SSDLoss()
 
 
-#detector = SSDDetector(optimized=True, modelfile=env.SSD301, network=N.SSD301())
+#detector = SSDDetector(optimized=True, modelfile=env.SSD301, network=N.SSD301)
 # NOTE: PDESTREVid is currently not functional for known reasons: torchvision.io.VideoReader was removed
 # (torchvision 0.29). PDESTREImg is used instead.
 # dtrain = PDESTREVid(

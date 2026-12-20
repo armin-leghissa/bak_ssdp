@@ -31,7 +31,6 @@ variant = variants[1]
 # the attribute is part of the snapshot name: '<mode>_<attribute>_e..-b..-l..-w..'
 attrib = A.index(variant.split('_')[1])
 labels = L.labels(attrib)
-nlabels = L.size(attrib)+1
 model = env.getSSDPPath(variant)
 
 # special preprocessor for ssd data (supports tuple of tensors).
@@ -50,9 +49,9 @@ extractor = dict(
 )
 
 # ssdp detector for analyzing
-#detector = SSDDetector(modelfile=env.SSDP301, network=N.SSD301(nlabels=4), extractor=[] )
+#detector = SSDDetector(modelfile=model, network=N.SSD301, extractor=[])
 # ssdp detector for productive usage
-detector = SSDDetector(modelfile=model, network=N.SSD301(nlabels=nlabels), extractor=extractor)
+detector = SSDDetector(modelfile=model, network=N.SSD301, extractor=extractor)
 data = PDESTREImg(
     env.DATA_PDESTRE,
     transform=datapp,

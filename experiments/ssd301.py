@@ -48,7 +48,7 @@ datapp_pi = C.Sequential(
     ),
 )
 
-detector = SSDDetector(modelfile=env.SSD301, network=N.SSD301())
+detector = SSDDetector(modelfile=env.SSD301, network=N.SSD301)
 data_si = FolderSet(env.DATA_SSD300, transform=datapp_si)
 data_pv = PDESTREImg(env.DATA_PDESTRE, transform=datapp_pv)
 data_pi = PDESTREImg(env.DATA_PDESTRE, transform=datapp_pi)
