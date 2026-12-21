@@ -30,8 +30,8 @@ class DetectionMetrics(nn.Module):
     Usage: reset(), forward() per batch, compute() and/or precisionRecall().
     NOTE: the decoding works in-place on the box predictions, so call it after the loss.
     """
-    def __init__(self, decode:nn.Module, filter:nn.Module, classes:int, capacity:int, iou_treshold=0.5,
-                 points=101):
+    def __init__(self, decode:nn.Module, filter:nn.Module, classes:int, capacity:int, iou_treshold:float=0.5,
+                 points:int=101):
         """
         Parameters
         ----------
@@ -68,12 +68,12 @@ class DetectionMetrics(nn.Module):
         self.register_buffer('ngt', t.zeros(classes, dtype=t.int64), persistent=False)
 
     @t.jit.export
-    def reset(self):
+    def reset(self) -> None:
         """Clear all accumulated values."""
         self.count = 0
         self.ngt.zero_()
 
-    def _pad(self, boxes:Tensor, labels:Tensor, confs:Tensor, bidx:Tensor, B:int):
+    def _pad(self, boxes:Tensor, labels:Tensor, confs:Tensor, bidx:Tensor, B:int) -> Tuple[Tensor, Tensor, Tensor, Tensor]:
         """Scatter the flat detections into BxD tensors, ranked per image by descending confidence."""
         D = self.maxdet
         # rank < D holds by maxdet of the filter, clamp only guards the indexing
@@ -88,7 +88,7 @@ class DetectionMetrics(nn.Module):
     # NOTE: excluded from torch.compile: the matching loop is sequential, its length (detections after NMS) is
     # data dependent (recompilations, unrolling), the gain would be negligible (evaluation only).
     @t.compiler.disable
-    def forward(self, preds:Tuple[Tensor, Tensor], targets:Tuple[Tensor, Tensor]):
+    def forward(self, preds:Tuple[Tensor, Tensor], targets:Tuple[Tensor, Tensor]) -> None:
         """
         Match the detections of one batch and accumulate the results.
         Following sizes are used:
@@ -150,7 +150,7 @@ class DetectionMetrics(nn.Module):
         self.count = e
         self.ngt.scatter_add_(0, glabels.clamp(min=0).view(-1), gvalid.view(-1).long())
 
-    def _ranked(self):
+    def _ranked(self) -> Tuple[Tensor, Tensor, Tensor, Tensor, Tensor]:
         """All detection slots of the run in descending confidence order (empty slots last, both flags 0)."""
         valid = self.valid[:self.count]
         order = t.where(valid, self.confs[:self.count], -1.).argsort(descending=True, stable=True)
@@ -158,7 +158,7 @@ class DetectionMetrics(nn.Module):
                 self.hit_c[:self.count][order], self.hit_p[:self.count][order])
 
     @t.jit.export
-    def precisionRecall(self):
+    def precisionRecall(self) -> Tuple[Tensor, Tensor]:
         """
         Precision and recall of all detections of the run, pooled over the classes, in descending confidence order.
         The point at index i holds for a score treshold of confs[i] (all detections with at least this score).
@@ -179,7 +179,7 @@ class DetectionMetrics(nn.Module):
         return confs[:n], pr.float()
 
     @t.jit.export
-    def compute(self):
+    def compute(self) -> Tuple[Tensor, Tensor]:
         """
         Compute the metrics from the accumulated values (on the device, no synchronization).
 

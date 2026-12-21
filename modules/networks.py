@@ -7,9 +7,11 @@ This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 """
 
 
+from typing import Optional, Sequence, Tuple
+
 import torch
 from torch import nn
-from torchvision.models import get_model
+from torchvision.models import get_model, WeightsEnum
 
 
 class ResNet(nn.Module):
@@ -25,7 +27,7 @@ class ResNet(nn.Module):
         'resnet152': [1024, 512, 512, 256, 256, 256],
     }
 
-    def __init__(self, name:str='resnet50', weights=None):
+    def __init__(self, name:str='resnet50', weights:Optional[WeightsEnum | str]=None):
         """
         Parameters
         ----------
@@ -44,7 +46,7 @@ class ResNet(nn.Module):
         conv4_block1.conv2.stride = (1, 1)
         conv4_block1.downsample[0].stride = (1, 1)
 
-    def forward(self, x):
+    def forward(self, x:torch.Tensor) -> torch.Tensor:
         x = self.feature_extractor(x)
         return x
 
@@ -54,7 +56,7 @@ class SSD300(nn.Module):
     Original SSD300v1.1 network by NVIDIA.
     It has been modified to be compatible with jit compiling by omitting unsupported python constructs.
     """
-    def __init__(self, nlabels:int=81, backbone:nn.Module=None):
+    def __init__(self, nlabels:int=81, backbone:Optional[nn.Module]=None):
         super().__init__()
         # NOTE: no default instance as argument: it would be created at import and shared by all networks.
         self.feature_extractor = backbone if backbone is not None else ResNet()
@@ -70,7 +72,7 @@ class SSD300(nn.Module):
             self.loc.append(nn.Conv2d(oc, nd * 4, kernel_size=3, padding=1))
             self.conf.append(nn.Conv2d(oc, nd * self.label_num, kernel_size=3, padding=1))
 
-    def _build_additional_features(self):
+    def _build_additional_features(self) -> None:
         input_size = self.feature_extractor.out_channels
         for i, (input_size, output_size, channels) in enumerate(zip(input_size[:-1], input_size[1:], [256, 256, 128, 128, 128])):
             if i < 3:
@@ -94,7 +96,7 @@ class SSD300(nn.Module):
 
             self.additional_blocks.append(layer)
 
-    def forward(self, x):
+    def forward(self, x:torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
         """
         Pass image or batch through the ssd network.
         Where following sizes are used:
@@ -145,7 +147,7 @@ class SSD301(nn.Module):
     Construction, initialization and loading of weights are done by detectors.factory.createSSD().
     NOTE: simplification afforded change of parameters, so the model file is not compatible to the original one.
     """
-    def __init__(self, nlabels=81, npriors=(4, 6, 6, 6, 4, 4), backbone:nn.Module=None):
+    def __init__(self, nlabels:int=81, npriors:Sequence[int]=(4, 6, 6, 6, 4, 4), backbone:Optional[nn.Module]=None):
         super().__init__()
         self.nlabels = nlabels
         self.npriors = npriors
@@ -157,7 +159,7 @@ class SSD301(nn.Module):
         self._build_additional_layers()
         self._build_regression_layers()
 
-    def _build_additional_layers(self):
+    def _build_additional_layers(self) -> None:
         input_size = self.feature_blocks[0].out_channels
         for i, (input_size, output_size, channels) in enumerate(zip(input_size[:-1], input_size[1:], [256, 256, 128, 128, 128])):
             if i < 3:
@@ -181,12 +183,12 @@ class SSD301(nn.Module):
 
             self.feature_blocks.append(layer)
 
-    def _build_regression_layers(self):
+    def _build_regression_layers(self) -> None:
         for np, oc in zip(self.npriors, self.feature_blocks[0].out_channels):
             self.loc.append(nn.Conv2d(oc, np * 4, kernel_size=3, padding=1))
             self.conf.append(nn.Conv2d(oc, np * self.nlabels, kernel_size=3, padding=1))
 
-    def forward(self, x):
+    def forward(self, x:torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
         """
         Pass image or batch through the ssd network.
         Where following sizes are used:

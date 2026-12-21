@@ -28,6 +28,8 @@ from pathlib import Path
 import math
 import numpy as np
 
+from typing import Tuple
+
 import torch
 from torch import nn
 from torch.utils.data import DataLoader
@@ -111,7 +113,7 @@ class SSDDetector():
         else:
             self.process = process
 
-    def run(self, x):
+    def run(self, x:torch.Tensor) -> Tuple[torch.Tensor, ...]:
         """
         Execute detector on given input.
 

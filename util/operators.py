@@ -11,7 +11,7 @@ import torch as t
 from torch import Tensor
 
 
-def rankPerImage(batchidx:Tensor, confs:Tensor):
+def rankPerImage(batchidx:Tensor, confs:Tensor) -> Tensor:
     """Rank of each detection within its image by descending confidence (0 = highest), in input order."""
     order = confs.sort(descending=True, stable=True)[1]
     order = order[batchidx[order].sort(stable=True)[1]]
@@ -21,7 +21,7 @@ def rankPerImage(batchidx:Tensor, confs:Tensor):
     return t.empty_like(order).scatter_(0, order, rank)
 
 
-def boxIoUBatched(a:Tensor, b:Tensor):
+def boxIoUBatched(a:Tensor, b:Tensor) -> Tensor:
     """
     Pairwise IoU of two batches of ltrb boxes.
 
@@ -46,7 +46,7 @@ def boxIoUBatched(a:Tensor, b:Tensor):
     return inter / union.clamp(min=1e-12)
 
 
-def averagePrecision(tp:Tensor, fp:Tensor, ngt:Tensor, points:int=101):
+def averagePrecision(tp:Tensor, fp:Tensor, ngt:Tensor, points:int=101) -> Tensor:
     """
     Average precision from true and false positive flags in descending score order.
 

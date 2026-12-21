@@ -9,7 +9,7 @@ This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 
 import constants as C
 
-from typing import Sequence, Tuple
+from typing import Optional, Sequence, Tuple, Union
 
 import torch
 from torch import nn, Tensor
@@ -47,7 +47,7 @@ class ColorJitter(nn.Module):
         self.register_buffer('lo', lo, persistent=False)
         self.register_buffer('span', hi - lo, persistent=False)
 
-    def forward(self, img:Tensor):
+    def forward(self, img:Tensor) -> Tensor:
         B, dev = img.shape[0], img.device
         # per image: factors of the four adjustments (constant 1 resp. 0 if inactive), random order
         factors = self.lo.to(dev) + self.span.to(dev) * torch.rand(B, 4, device=dev)
@@ -66,7 +66,7 @@ class ColorJitter(nn.Module):
         return self._blends(img, order[:, 1:], torch.where(steps > hpos, f, 1.)[:, 1:])
 
     @staticmethod
-    def _blends(img:Tensor, order:Tensor, f:Tensor):
+    def _blends(img:Tensor, order:Tensor, f:Tensor) -> Tensor:
         """Blend steps per image (order, factors: BxS; 0: brightness, 1: contrast, 2: saturation, 3: none)."""
         for k, fk in zip(order.unbind(dim=1), f.unbind(dim=1)):
             k, fk = k.view(-1, 1, 1, 1), fk.view(-1, 1, 1, 1)
@@ -79,12 +79,12 @@ class ColorJitter(nn.Module):
         return f'{self.__class__.__name__}(ranges={self.ranges})'
 
 
-def _blend(img1:Tensor, img2:Tensor, ratio:Tensor):
+def _blend(img1:Tensor, img2:Tensor, ratio:Tensor) -> Tensor:
     """Blend of two float images in [0, 1], as torchvision."""
     return (ratio * img1 + (1.0 - ratio) * img2).clamp(0, 1)
 
 
-def _grayscale(img:Tensor):
+def _grayscale(img:Tensor) -> Tensor:
     """Luma of rgb images, ...x1xHxW: ITU-R BT.601 coefficients (0.2989 truncated, as torchvision)."""
     r, g, b = img.unbind(dim=-3)
     return (0.2989 * r + 0.587 * g + 0.114 * b).unsqueeze(dim=-3)
@@ -97,7 +97,7 @@ class RandomNoiseBlend(nn.Module):
     The noise is uniformly distributed in [0,1) (not gaussian, not zero-mean), so the blending
     also pulls the image towards medium gray, i.e. it reduces the contrast.
     """
-    def __init__(self, factor=0.1, p=0.5):
+    def __init__(self, factor:float=0.1, p:float=0.5):
         """
         Parameters
         ----------
@@ -111,7 +111,7 @@ class RandomNoiseBlend(nn.Module):
         self.factor = factor
         self.p = p
 
-    def forward(self, x:Tensor):
+    def forward(self, x:Tensor) -> Tensor:
         # per image weight, 0 where not applied (no host-device synchronization)
         shape = (x.shape[0],) + (1,) * (x.dim() - 1)
         f = self.factor * torch.rand(shape, device=x.device) * (torch.rand(shape, device=x.device) < self.p)
@@ -140,7 +140,7 @@ class Normalize(nn.Module):
         self.register_buffer('mean', torch.tensor(mean).view(-1, 1, 1), persistent=False)
         self.register_buffer('std', torch.tensor(std).view(-1, 1, 1), persistent=False)
 
-    def forward(self, x:Tensor):
+    def forward(self, x:Tensor) -> Tensor:
         return (x - self.mean.to(x.device)) / self.std.to(x.device)
 
     def __repr__(self):
@@ -151,12 +151,12 @@ class FloatImage(nn.Module):
     """
     Convert an uint8 image [0,255] to a float image [0.0,1.0], on defined device.
     """
-    def __init__(self, device=torch.device('cpu'), expand=True):
+    def __init__(self, device:torch.device | str=torch.device('cpu'), expand:bool=True):
         super().__init__()
         self.device=device
         self.expand = expand
 
-    def forward(self, x):
+    def forward(self, x:Tensor) -> Tensor:
         if x.dtype == torch.uint8:
             x = x.to(dtype=torch.float, device=self.device)/255
         else:
@@ -173,11 +173,11 @@ class SSDFloatImage(nn.Module):
     Convert an uint8 image [0,255] to a float image [0.0,1.0].
     Along the other input tensors it is ensured to be on defined device.
     """
-    def __init__(self, device=torch.device('cpu'), expand=True):
+    def __init__(self, device:torch.device | str=torch.device('cpu'), expand:bool=True):
         super().__init__()
         self.convert = FloatImage(device, expand)
 
-    def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
+    def forward(self, x:Tuple[Tensor, Tensor, Tensor]) -> Tuple[Tensor, Tensor, Tensor]:
         f, b, l = x
         f = self.convert(f)
         b = b.to(self.convert.device)
@@ -207,7 +207,7 @@ class SSDCenterRandCrop(nn.Module):
         self.smean = smean
         self.ssigma = ssigma
 
-    def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
+    def forward(self, x:Tuple[Tensor, Tensor, Tensor]) -> Tuple[Tensor, Tensor, Tensor]:
         f, b, l = x
         dev = f.device
 
@@ -266,11 +266,11 @@ class SSDRandomMirror(nn.Module):
     """
     Randomly mirror images and x-coords of boxes, per image of the batch.
     """
-    def __init__(self, p=0.5):
+    def __init__(self, p:float=0.5):
         super().__init__()
         self.p = p
 
-    def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
+    def forward(self, x:Tuple[Tensor, Tensor, Tensor]) -> Tuple[Tensor, Tensor, Tensor]:
         frame, boxes, labels = x
         mirror = torch.rand(frame.shape[0], device=frame.device) < self.p
         # mirrored boxes: (1-x2, y1, 1-x1, y2); only flip valid boxes, omit dummies from padding
@@ -286,11 +286,11 @@ class TargetPadding(nn.Module):
     This is needed for batching.
     NOTE: more than max_num boxes raise a RuntimeError (P-DESTRE: up to 47 per frame, crops keep fewer).
     """
-    def __init__(self, max_num=40):
+    def __init__(self, max_num:int=40):
         super().__init__()
         self.max_num = max_num
 
-    def forward(self, x:Tuple[Tensor, Tensor]):
+    def forward(self, x:Tuple[Tensor, Tensor]) -> Tuple[Tensor, Tensor]:
         boxes, labels = x
         num, b = boxes.size()
         if labels.dim() == 2:
@@ -318,7 +318,7 @@ class LabelEncodeSimple(nn.Module):
         super().__init__()
         self.attribute = attribute
 
-    def forward(self, x):
+    def forward(self, x:Tensor) -> Tensor:
         """
         Parameters
         ----------
@@ -334,7 +334,7 @@ class LabelEncodeSimple(nn.Module):
         return x
 
 
-def labelSelection(getlabels):
+def labelSelection(getlabels:Union[nn.Module, int, None]) -> Optional[nn.Module]:
     """
     Create the label selection module for the preprocessors.
 
@@ -358,14 +358,15 @@ class SSDInfDataPreprocess(nn.Module):
     Performs the minimum required transforms crop and resize, no padding.
     getlabels selects the attribute (module or attribute index); None keeps the labels of all attributes.
     """
-    def __init__(self, size=(300,300), getlabels=None, crop=None):
+    def __init__(self, size:Tuple[int, int]=(300,300), getlabels:Union[nn.Module, int, None]=None,
+                 crop:Optional[nn.Module]=None):
         super().__init__()
         # own default instance (a default argument instance would be shared by all instances)
         self.crop = crop if crop is not None else SSDCenterRandCrop()
         self.resize = T.Resize(size, antialias=True)
         self.getlabels = labelSelection(getlabels)
 
-    def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
+    def forward(self, x:Tuple[Tensor, Tensor, Tensor]) -> Tuple[Tensor, Tensor, Tensor]:
         frame, boxes, labels = self.crop(x)
         frame = self.resize(frame)
         if self.getlabels is not None: labels = self.getlabels(labels)
@@ -380,7 +381,8 @@ class SSDTrainEvalDataPreprocess(nn.Module):
     getlabels selects the attribute (module or attribute index); None keeps the labels of all attributes.
     NOTE: for SSDTrainer keep getlabels=None, the trainer selects the attribute of the training parameters.
     """
-    def __init__(self, size=(300,300), getlabels=None, crop=None):
+    def __init__(self, size:Tuple[int, int]=(300,300), getlabels:Union[nn.Module, int, None]=None,
+                 crop:Optional[nn.Module]=None):
         super().__init__()
         # own default instance (a default argument instance would be shared by all instances)
         self.crop = crop if crop is not None else SSDCenterRandCrop()
@@ -388,7 +390,7 @@ class SSDTrainEvalDataPreprocess(nn.Module):
         self.getlabels = labelSelection(getlabels)
         self.padding = TargetPadding()
 
-    def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
+    def forward(self, x:Tuple[Tensor, Tensor, Tensor]) -> Tuple[Tensor, Tensor, Tensor]:
         frame, boxes, labels = self.crop(x)
         frame = self.resize(frame)
         if self.getlabels is not None: labels = self.getlabels(labels)
@@ -402,13 +404,13 @@ class SSDEvalPP(nn.Module):
     It is intended for usage on batches coming from dataloader.
     getlabels selects the attribute (module or attribute index); None keeps the labels as they are.
     """
-    def __init__(self, getlabels=None):
+    def __init__(self, getlabels:Union[nn.Module, int, None]=None):
         super().__init__()
         self.convert = SSDFloatImage(device='cuda')
         self.getlabels = labelSelection(getlabels)
         self.normalize = Normalize(mean=C.NORM_MEAN, std=C.NORM_STD)
 
-    def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
+    def forward(self, x:Tuple[Tensor, Tensor, Tensor]) -> Tuple[Tensor, Tensor, Tensor]:
         frame, boxes, labels = self.convert(x)
         if self.getlabels is not None: labels = self.getlabels(labels)
         frame = self.normalize(frame)
@@ -421,7 +423,7 @@ class SSDTrainPP(nn.Module):
     It is intended for usage on batches coming from dataloader.
     getlabels selects the attribute (module or attribute index); None keeps the labels as they are.
     """
-    def __init__(self, getlabels=None):
+    def __init__(self, getlabels:Union[nn.Module, int, None]=None):
         super().__init__()
         self.convert = SSDFloatImage(device='cuda')
         self.getlabels = labelSelection(getlabels)
@@ -431,7 +433,7 @@ class SSDTrainPP(nn.Module):
         self.noise = RandomNoiseBlend(factor=0.2, p=0.5)
         self.normalize = Normalize(mean=C.NORM_MEAN, std=C.NORM_STD)
 
-    def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
+    def forward(self, x:Tuple[Tensor, Tensor, Tensor]) -> Tuple[Tensor, Tensor, Tensor]:
         frame, boxes, labels = self.convert(x)
         if self.getlabels is not None: labels = self.getlabels(labels)
         frame, boxes, labels = self.mirror((frame, boxes, labels))

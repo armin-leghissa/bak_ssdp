@@ -21,7 +21,7 @@ class SSDLoss(nn.Module):
     1. Confidence Loss: All labels, with hard negative mining
     2. Localization Loss: Only on positive labels
     """
-    def __init__(self, ratio=3):
+    def __init__(self, ratio:int=3):
         """
         Parameters
         ----------
@@ -36,7 +36,7 @@ class SSDLoss(nn.Module):
         self.ratio = ratio
 
 
-    def forward(self, ploc, plabel, gloc, glabel):
+    def forward(self, ploc:torch.Tensor, plabel:torch.Tensor, gloc:torch.Tensor, glabel:torch.Tensor) -> torch.Tensor:
         """
         ploc, plabel: Bx4xP, BxLxP
             predicted location and labels

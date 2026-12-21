@@ -18,7 +18,7 @@ class Sequential(nn.Sequential):
     The nn.Sequential isn't able to correctly infer the input type.
     See: https://github.com/pytorch/pytorch/issues/19808#
     """
-    def forward(self, inputs:Tuple[Tensor, Tensor, Tensor]):
+    def forward(self, inputs:Tuple[Tensor, Tensor, Tensor]) -> Tuple[Tensor, Tensor, Tensor]:
         for module in self.children():
             inputs = module(inputs)
         return inputs
@@ -29,14 +29,14 @@ class SSDPipeline(nn.Module):
     Pipeline module for training/testing.
     It composes and executes the logic of proprocessor, encoding, ssd network and loss function.
     """
-    def __init__(self, preprocess, encode, network, lossfn):
+    def __init__(self, preprocess:nn.Module, encode:nn.Module, network:nn.Module, lossfn:nn.Module):
         super().__init__()
         self.preprocess = preprocess
         self.encode = encode
         self.network = network
         self.lossfn = lossfn
 
-    def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
+    def forward(self, x:Tuple[Tensor, Tensor, Tensor]) -> Tensor:
         with t.no_grad():
             frames, boxes, classes = self.preprocess(x)
 
@@ -54,11 +54,11 @@ class SSDEvalPipeline(SSDPipeline):
     Pipeline module for evaluation: as SSDPipeline, additionally the predictions and the ground truth
     are passed to a metric module (side branch), which accumulates its results, see metrics.DetectionMetrics.
     """
-    def __init__(self, preprocess, encode, network, lossfn, metric):
+    def __init__(self, preprocess:nn.Module, encode:nn.Module, network:nn.Module, lossfn:nn.Module, metric:nn.Module):
         super().__init__(preprocess, encode, network, lossfn)
         self.metric = metric
 
-    def forward(self, x:Tuple[Tensor, Tensor, Tensor]):
+    def forward(self, x:Tuple[Tensor, Tensor, Tensor]) -> Tensor:
         with t.no_grad():
             frames, boxes, classes = self.preprocess(x)
 

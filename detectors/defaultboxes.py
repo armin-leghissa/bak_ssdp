@@ -7,13 +7,16 @@ This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 """
 
 
+from typing import Sequence
+
 import torch
 import itertools
 import numpy as np
 from math import sqrt
 
 
-def xywh(fig_size, feat_size, steps, scales, aspect_ratios, clamp=True):
+def xywh(fig_size:int, feat_size:Sequence[int], steps:Sequence[int], scales:Sequence[int],
+         aspect_ratios:Sequence[Sequence[int]], clamp:bool=True) -> torch.Tensor:
     """
     Calculate default boxes in xywh format, acoording given config.
     According to https://github.com/weiliu89/caffe
@@ -43,7 +46,8 @@ def xywh(fig_size, feat_size, steps, scales, aspect_ratios, clamp=True):
     return dboxes
 
 
-def ltrb(fig_size, feat_size, steps, scales, aspect_ratios):
+def ltrb(fig_size:int, feat_size:Sequence[int], steps:Sequence[int], scales:Sequence[int],
+         aspect_ratios:Sequence[Sequence[int]]) -> torch.Tensor:
     """
     Default boxes in ltrb format, for IoU calculation and encoding.
 

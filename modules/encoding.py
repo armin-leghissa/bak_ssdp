@@ -7,6 +7,8 @@ This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 """
 
 
+from typing import Tuple
+
 import torch as t
 from torch import nn
 from torchvision import ops as O
@@ -17,7 +19,7 @@ class SSDEncoding(nn.Module):
     Batch capable SSD encoding, inspired by original implementation, NVIDIA's SSD300v1.1.
     See also: https://github.com/amdegroot/ssd.pytorch/blob/master/layers/box_utils.py
     """
-    def __init__(self, priors, threshold=0.5, variances=(0.1, 0.2)):
+    def __init__(self, priors:t.Tensor, threshold:float=0.5, variances:Tuple[float, float]=(0.1, 0.2)):
         """
         Parameters
         ----------
@@ -33,7 +35,7 @@ class SSDEncoding(nn.Module):
         self.threshold = threshold
         self.v0, self.v1 = variances
 
-    def forward(self, boxes:t.Tensor, labels:t.Tensor):
+    def forward(self, boxes:t.Tensor, labels:t.Tensor) -> Tuple[t.Tensor, t.Tensor]:
         """
         Parameters
         ----------

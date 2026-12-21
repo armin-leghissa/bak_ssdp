@@ -23,13 +23,13 @@ class BBoxDecode(nn.Module):
     we did for offset regression at train time
     See: https://towardsdatascience.com/implementing-single-shot-detector-ssd-in-keras-part-v-predictions-decoding-2305a6e4c7a1
     """
-    def __init__(self, dboxes, variances=(0.1, 0.2)):
+    def __init__(self, dboxes:t.Tensor, variances:Tuple[float, float]=(0.1, 0.2)):
         super().__init__()
         self.var_xy, self.var_wh = variances
         # make it sensitive to .to(device,dtype) calls, but not for state_dict and training
         self.register_buffer('dboxes', dboxes.unsqueeze(0), persistent=False)
 
-    def forward(self, x:Tuple[t.Tensor, t.Tensor]):
+    def forward(self, x:Tuple[t.Tensor, t.Tensor]) -> Tuple[t.Tensor, t.Tensor]:
         """
         Decode box predictions from ssd and perform softmax on scores.
         Where following sizes are used:
@@ -73,13 +73,13 @@ class FilterNMS0(nn.Module):
     It has only minor alignments to be module compatible.
     """
 
-    def __init__(self, iou_treshold=0.5, score_treshold=0.05, topk=200):
+    def __init__(self, iou_treshold:float=0.5, score_treshold:float=0.05, topk:int=200):
         super().__init__()
         self.iou_treshold=iou_treshold
         self.score_treshold=score_treshold
         self.topk = topk
 
-    def forward(self, x:Tuple[t.Tensor, t.Tensor]):
+    def forward(self, x:Tuple[t.Tensor, t.Tensor]) -> Tuple[t.Tensor, t.Tensor, t.Tensor]:
         bboxes_in, scores_in = x
         # WORKAROUND: remove batch dimension
         bboxes_in = bboxes_in.squeeze(0)
@@ -126,13 +126,13 @@ class FilterNMS1(nn.Module):
     Hybrid nms algorithm which performs class wise nms by utilizing torchvision nms operator.
     """
 
-    def __init__(self, iou_treshold=0.5, score_treshold=0.05, topk=200):
+    def __init__(self, iou_treshold:float=0.5, score_treshold:float=0.05, topk:int=200):
         super().__init__()
         self.iou_treshold=iou_treshold
         self.score_treshold=score_treshold
         self.topk = topk
 
-    def forward(self, x:Tuple[t.Tensor, t.Tensor]):
+    def forward(self, x:Tuple[t.Tensor, t.Tensor]) -> Tuple[t.Tensor, t.Tensor, t.Tensor]:
         bboxes_in, scores_in = x
         # WORKAROUND: remove batch dimension
         bboxes_in = bboxes_in.squeeze(0)
@@ -176,7 +176,7 @@ class TopKPerImage(nn.Module):
         super().__init__()
         self.k = k
 
-    def forward(self, x:Tuple[t.Tensor, t.Tensor, t.Tensor, t.Tensor]):
+    def forward(self, x:Tuple[t.Tensor, t.Tensor, t.Tensor, t.Tensor]) -> Tuple[t.Tensor, t.Tensor, t.Tensor, t.Tensor]:
         """
         Parameters
         ----------
@@ -199,7 +199,8 @@ class MultiLabelNMS(nn.Module):
     batched_nms from torchvision. Every prior yields one candidate per class (multi-label).
     Inspired by: https://github.com/etienne87/torch_object_rnn/blob/master/core/anchors.py
     """
-    def __init__(self, iou_treshold=0.5, score_treshold=0.05, topk=200, max_output=200, classwise=True):
+    def __init__(self, iou_treshold:float=0.5, score_treshold:float=0.05, topk:int=200, max_output:int=200,
+                 classwise:bool=True):
         """
         Parameters
         ----------
@@ -236,7 +237,7 @@ class MultiLabelNMS(nn.Module):
     # NOTE: excluded from torch.compile: score filtering, NMS and the limit per image yield data dependent sizes
     # (graph breaks, recompilations, a synchronization anyway); compiled it was slower than eager.
     @t.compiler.disable
-    def forward(self, x:Tuple[t.Tensor, t.Tensor]):
+    def forward(self, x:Tuple[t.Tensor, t.Tensor]) -> Tuple[t.Tensor, t.Tensor, t.Tensor, t.Tensor]:
         """
         Performs NMS algorithm, class wise or across classes (see classwise), in a batched manner.
         Following format compoents are used:
@@ -299,7 +300,7 @@ class SingleLabelNMS(nn.Module):
         - topk bounds the candidates (priors) per image instead of per image and class, i.e. it counts object
           hypotheses independent of the number of classes. It also bounds the output, so no max_output.
     """
-    def __init__(self, iou_treshold=0.5, score_treshold=0.05, topk=200):
+    def __init__(self, iou_treshold:float=0.5, score_treshold:float=0.05, topk:int=200):
         """
         Parameters
         ----------
@@ -324,7 +325,7 @@ class SingleLabelNMS(nn.Module):
     # NOTE: excluded from torch.compile: score filtering, NMS and the limit per image yield data dependent sizes
     # (graph breaks, recompilations, a synchronization anyway); compiled it was slower than eager.
     @t.compiler.disable
-    def forward(self, x:Tuple[t.Tensor, t.Tensor]):
+    def forward(self, x:Tuple[t.Tensor, t.Tensor]) -> Tuple[t.Tensor, t.Tensor, t.Tensor, t.Tensor]:
         """
         Performs NMS algorithm across classes in a batched manner.
         Following format compoents are used:
@@ -378,11 +379,11 @@ class PostProcess(nn.Module):
     Final format conversion for productive usage: absolute xywh boxes.
     The detections are filtered by the NMS (score_treshold, max_output) or TopKPerImage.
     """
-    def __init__(self, imsize=300):
+    def __init__(self, imsize:int=300):
         super().__init__()
         self.imsize = imsize
 
-    def forward(self, x:Tuple[t.Tensor, t.Tensor, t.Tensor, t.Tensor]):
+    def forward(self, x:Tuple[t.Tensor, t.Tensor, t.Tensor, t.Tensor]) -> Tuple[t.Tensor, t.Tensor, t.Tensor, t.Tensor]:
         """
         Following format compoents are used:
             B = batchsize
