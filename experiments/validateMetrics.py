@@ -121,7 +121,7 @@ class Candidate:
 
 def evaluate(variants=variants, seed:int=SEED):
     """Evaluate all models in one pass over the test set (same batches and random crops as in ssdpMetrics)."""
-    data = loadTestset(seed)
+    data = loadTestset()
     t.manual_seed(seed)
     candidates = [Candidate(v, len(data)) for v in variants]
     with t.no_grad():

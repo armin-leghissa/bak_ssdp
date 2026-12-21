@@ -30,7 +30,6 @@ dtrain = PDESTREImg(
     ),
     size='1920',
     mode=M.Training,
-    #split=0.08,
     split=0.8,
 )
 dtest = PDESTREImg(
@@ -40,8 +39,10 @@ dtest = PDESTREImg(
     ),
     size='1920',
     mode=M.Testing,
-    #split=0.99,
-    split=0.985, # ~1.5k images, shuffled -> representative sample.
+    split=0.8,
+    # every 10th frame of all test videos: ~2k images, enough to follow the training (reported values: complete
+    # test set in ssdpMetrics/validateMetrics).
+    step=10,
 )
 
 # default parameters, taken from NVIDIA's base project.

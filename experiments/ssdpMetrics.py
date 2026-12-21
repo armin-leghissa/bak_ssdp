@@ -10,8 +10,8 @@ Two groups of metrics:
       person AP@0.5 (class-agnostic).
     - Deployment operating point (as in ssdp301): precision, recall and F1 of the attribute (box and label) and of
       the person (box only), pooled over the classes.
-NOTE: the models were trained with an unseeded train/test split, so the test images here may contain their
-training images, and the split is per frame: the values are optimistic, suitable for comparing models only.
+NOTE: models trained before the split per video (2026-12-20) used an unseeded split per frame, so the test images
+here may contain their training images: their values are optimistic, suitable for comparing models only.
 """
 
 
@@ -56,15 +56,17 @@ BATCHSIZE = 64
 COLUMNS = ('mAP', 'pAP', 'P', 'R', 'F1', 'pP', 'pR', 'pF1')
 
 
-def loadTestset(seed:int=SEED):
-    """Test split as in ssdpTrain (labels of all attributes), seeded: the same images in every process."""
-    np.random.seed(seed)
+def loadTestset():
+    """
+    Complete test set (all frames of the test videos, the evaluation in ssdpTrain uses every 10th frame), labels of
+    all attributes; the split seed of the dataset: the same videos as in training.
+    """
     return PDESTREImg(
         env.DATA_PDESTRE,
         transform=TT.SSDTrainEvalDataPreprocess(crop=TT.SSDCenterRandCrop(smean=325, ssigma=8)),
         size='1920',
         mode=M.Testing,
-        split=0.985,
+        split=0.8,
     )
 
 
@@ -123,7 +125,7 @@ def evaluate(variants=variants, seed:int=SEED):
     list
         Candidates with accumulated metrics.
     """
-    data = loadTestset(seed)
+    data = loadTestset()
     t.manual_seed(seed)
     candidates = [Candidate(v, len(data)) for v in variants]
     with t.no_grad():

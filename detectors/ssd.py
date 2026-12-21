@@ -332,8 +332,23 @@ class SSDTrainer:
         # drop_last: batch norm layers in training mode need more than one value per channel,
         # the last additional block has 1x1 outputs, so a last batch of size 1 would fail.
         # persistent workers: no process recreation each epoch/evaluation (less overhead), at the cost of memory.
-        self.trainloader = DataLoader(self.trainset, batch_size=bstrain, pin_memory=True, num_workers=wt, drop_last=True, persistent_workers=True)
-        self.testloader  = DataLoader(self.testset, batch_size=bstest, pin_memory=True, num_workers=we, persistent_workers=True)
+        # shuffle: a new frame order per epoch (the datasets are in video order), fixed seed for reproducibility.
+        shuffle = torch.Generator().manual_seed(0)
+        self.trainloader = DataLoader(
+            self.trainset,
+            batch_size=bstrain,
+            shuffle=True,
+            generator=shuffle,
+            pin_memory=True,
+            num_workers=wt,
+            drop_last=True,
+            persistent_workers=True)
+        self.testloader  = DataLoader(
+            self.testset,
+            batch_size=bstest,
+            pin_memory=True,
+            num_workers=we,
+            persistent_workers=True)
 
     def _test(self):
         """

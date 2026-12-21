@@ -212,12 +212,34 @@ class PDESTREI(Dataset):
     It is based on an hdf5 database and implements the main logic.
     The P-DESTRE dataset is the result of a joint effort from researchers at the University of Beira Interior (Portugal)
     and at the JSS Science and Technology University (India).
+
+    The train/test split runs over whole videos: the videos are put in a random order (seed), the split is set to
+    the video boundary nearest to the requested fraction of frames, so neighbouring frames and scenes never end up in
+    both sets. The items are in video order, shuffling is up to the DataLoader.
     """
 
-    PERMUTATION = None
-
-
-    def __init__(self, rootdir, data='videos/original', transform=None, mode=M.Complete, split=0.8):
+    def __init__(self, rootdir, data='videos/original', transform=None, mode=M.Complete, split=0.8, step=1, seed=0):
+        """
+        Parameters
+        ----------
+        rootdir : Path
+            Root directory of the dataset (annotation.hdf5, videos, images).
+        data : str, optional
+            Subdirectory of the frames. The default is 'videos/original'.
+        transform : callable, optional
+            Transform of the (frame, boxes, classes) tuples. The default is None.
+        mode : M, optional
+            Training (first part of the videos), Testing (the rest) or Complete. The default is M.Complete.
+        split : float, optional
+            Fraction of the frames for training, moved to the nearest video boundary (the actual fraction is
+            stored in self.split). The default is 0.8.
+        step : int, optional
+            Use every step-th frame of the selected videos, e.g. a smaller test set from all test videos.
+            The default is 1.
+        seed : int, optional
+            Seed of the video order, i.e. of the split: the same seed gives the same split in every process.
+            The default is 0.
+        """
         self.rootdir = root = Path(rootdir)
         self.video = root/data
         self.annot = root/'annotation.hdf5'
@@ -229,27 +251,27 @@ class PDESTREI(Dataset):
         self.tracks = tuple(h5db['videos'].keys())
         self.accframes = h5db['accframes'][:]
 
-        # global permutation shared by train and test set
-        l = self.accframes[-1]
-        if PDESTREI.PERMUTATION is None:
-            PDESTREI.PERMUTATION = np.random.permutation(l)
-
-        # calculate split and data subset:
-        if mode == M.Training:
-            split = round(l*split)
-            self.permutation = PDESTREI.PERMUTATION[:split]
-        elif mode == M.Testing:
-            split = round(l*split)
-            self.permutation = PDESTREI.PERMUTATION[split:]
-        else:
-            self.permutation = PDESTREI.PERMUTATION
-            self.split = 1.0
+        # videos in random order, split at the video boundary nearest to the requested fraction of frames
+        ends = self.accframes
+        starts = np.concatenate([[0], ends[:-1]])
+        order = np.random.default_rng(seed).permutation(len(ends))
+        bounds = np.concatenate([[0], np.cumsum((ends - starts)[order])])
+        k = int(np.abs(bounds - split*ends[-1]).argmin())
+        match mode:
+            case M.Training:
+                videos, self.split = order[:k], bounds[k]/ends[-1]
+            case M.Testing:
+                videos, self.split = order[k:], bounds[k]/ends[-1]
+            case _:
+                videos, self.split = order, 1.0
+        # global frame indices of the selected videos, in video order
+        self.indices = np.concatenate([np.arange(starts[v], ends[v]) for v in videos])[::step]
 
     def __len__(self):
-        return len(self.permutation)
+        return len(self.indices)
 
     def __getitem__(self, index):
-        f, b, l = self._fetchItem(self.permutation[index])
+        f, b, l = self._fetchItem(self.indices[index])
         if self.transform: return self.transform((f, b, l))
         else: return f, b, l
 
@@ -288,13 +310,15 @@ class PDESTREVid(PDESTREI):
     PDESTRE dataset for videos.
     """
 
-    def __init__(self, rootdir, size='768', mode=M.Complete, split=0.8, transform=None):
+    def __init__(self, rootdir, size='768', mode=M.Complete, split=0.8, step=1, seed=0, transform=None):
         super().__init__(
             rootdir,
             data=f"videos/{size}",
             transform=transform,
             mode=mode,
-            split=split
+            split=split,
+            step=step,
+            seed=seed,
         )
         self.readers = dict()
 
@@ -322,13 +346,15 @@ class PDESTREImg(PDESTREI):
     PDESTRE dataset for images.
     """
 
-    def __init__(self, rootdir, size='1920', mode=M.Complete, split=0.8, transform=None):
+    def __init__(self, rootdir, size='1920', mode=M.Complete, split=0.8, step=1, seed=0, transform=None):
         super().__init__(
             rootdir,
             data=f"images/{size}",
             transform=transform,
             mode=mode,
-            split=split
+            split=split,
+            step=step,
+            seed=seed,
         )
 
     def _getFrame(self, ti, tn, fv):
