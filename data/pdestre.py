@@ -247,6 +247,7 @@ class PDESTREI(Dataset):
         self.h5db = h5db = HDF5Wrapper(self.annot)
         self.mode = mode
         self.split = split
+        self.seed = seed
 
         self.tracks = tuple(h5db['videos'].keys())
         self.accframes = h5db['accframes'][:]

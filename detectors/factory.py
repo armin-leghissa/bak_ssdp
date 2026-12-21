@@ -56,6 +56,14 @@ def _freeze(module:nn.Module):
         param.requires_grad = False
 
 
+def modelAttribute(path:Path) -> Optional[str]:
+    """
+    P-DESTRE attribute of a model file (see data.pdestre.A), None for a model without attribute (e.g. NVIDIA's COCO
+    models). Memory mapped: the weights are not read.
+    """
+    return torch.load(path, mmap=True).get('attribute')
+
+
 def createSSD(
         learning:Learning=Learning.Inference,
         attribute:Optional[str]=None,
@@ -86,7 +94,8 @@ def createSSD(
         P-DESTRE attribute of the heads (see data.pdestre.A), required for the learning modes.
         Ignored for inference: the labels are taken from the model file. The default is None.
     path : Path, optional
-        Model file in the unified format {'model': state_dict, 'labels': labels}. For the learning modes an
+        Model file in the unified format {'model': state_dict, 'labels': labels}, trained attribute models also with
+        'attribute' (see modelAttribute()). For the learning modes an
         SSD301 model, e.g. NVIDIA's re-keyed one (see tools/ssd2ssd1.py). The default is env.SSD301.
     network : type, optional
         Network class. SSD300 only for inference (original model files). The default is SSD301.

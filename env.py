@@ -30,36 +30,41 @@ DATA_PDESTRE=DATA/"P-DESTRE"
 # plot locations
 PLOT_BASE=HOME/"Nextcloud/uni/diplom/arbeit/gfx"
 PLOT_ATTR=PLOT_BASE/"attr"
+PLOT_METRIC=PLOT_BASE/"metric"
 
 
-def getSSDPName(snapshot:str):
+def getModelPath(name:object) -> Path:
     """
-    Name of a trained SSDP301 model, as created by SSDTrainer.save().
+    Path of a trained SSDP301 model, as written by SSDTrainer.save().
 
     Parameters
     ----------
-    snapshot : str
-        Snapshot name, i.e. str() of the training Parameters, e.g. 'f_gender_e1-b08-l3m3-w5m4'.
-
-    Returns
-    -------
-    str
-        Model name without suffix, e.g. 'ssdp301_f_gender_e1-b08-l3m3-w5m4'.
-    """
-    return f"{SSDP301.stem}_{snapshot}"
-
-def getSSDPPath(snapshot:str):
-    """
-    Path of a trained SSDP301 model, as created by SSDTrainer.save().
-
-    Parameters
-    ----------
-    snapshot : str
-        Snapshot name, i.e. str() of the training Parameters, e.g. 'f_gender_e1-b08-l3m3-w5m4'.
+    name : str or Parameters
+        Model name, by default the training Parameters (their str(), e.g. 'f_gender_e1-b08-l3m3-w5m4').
 
     Returns
     -------
     Path
-        Model file path within MODELPATH.
+        MODELPATH/ssdp301_<name>.pt
     """
-    return SSDP301.with_stem(getSSDPName(snapshot))
+    return MODELPATH/f"{SSDP301.stem}_{name}{SSDP301.suffix}"
+
+def getPlotPath(name:object, folder:Path=PLOT_ATTR, suffix:str='.pdf') -> Path:
+    """
+    Path of a plot file.
+
+    Parameters
+    ----------
+    name : str or Parameters
+        Plot name, e.g. the training Parameters (their str()) or a metric name such as 'attribute_PR'.
+    folder : Path, optional
+        Plot location. The default is PLOT_ATTR (training curves), e.g. PLOT_METRIC for metric plots.
+    suffix : str, optional
+        File type. The default is '.pdf'.
+
+    Returns
+    -------
+    Path
+        <folder>/<name><suffix>
+    """
+    return folder/f"{name}{suffix}"

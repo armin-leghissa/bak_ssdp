@@ -24,6 +24,7 @@ from modules import containers as CC
 from util.timing import Timer
 
 import os
+from pathlib import Path
 import math
 import numpy as np
 
@@ -197,6 +198,15 @@ class Parameters:
         m = repr(self.tmode)
         return f"{m}, {self.attribute}, e={self.epochs}, b={self.batchsize}, l={l}, w={w}"
 
+    def toDict(self) -> dict:
+        """All parameters as a dict of plain values (tmode by name), e.g. for the model file."""
+        return {**vars(self), 'tmode': self.tmode.name}
+
+    @staticmethod
+    def fromDict(d:dict) -> 'Parameters':
+        """Parameters from toDict()."""
+        return Parameters(**{**d, 'tmode': Learning[d['tmode']]})
+
     def ff(num):
         n = np.format_float_scientific(num, exp_digits=1)
         n = n.replace('.e-', 'm')
@@ -205,15 +215,15 @@ class Parameters:
 
 
 class SSDTrainer:
-    def __init__(self, basepath, trainset, testset, granularity=(50, 500), optimized=(not C.DEBUG), modelfile=env.SSD301):
+    def __init__(self, trainset, testset, granularity=(50, 500), optimized=(not C.DEBUG), modelfile=env.SSD301):
         # model file of the network construction (see detectors.factory.createSSD()), None: ImageNet backbone (Features)
         self.modelfile      = modelfile
         self.network        = None
         self.labels         = None
         self.parameters     = None
+        self.name           = None
         self.duration       = "00:00"
 
-        self.basepath       = basepath
         self.trainset       = trainset
         self.testset        = testset
         self.granularity    = granularity
@@ -447,8 +457,8 @@ class SSDTrainer:
             # only test all ne batches to shorten training time, but at the start and end of the epoch
             if (it % ne == 0) or last or (it == 1):
                 el, em, ed = self._test()
-                mAP, pap = em.tolist()
-                print(f"\t\t\t\t\tduration: {ed}, eloss: {el.item():.02f}, mAP: {mAP:.3f}, pAP: {pap:.3f}")
+                mAP, pAP = em.tolist()
+                print(f"\t\t\t\t\tduration: {ed}, eloss: {el.item():.02f}, mAP: {mAP:.3f}, pAP: {pAP:.3f}")
                 elosses.append(el)
                 emetrics.append(em)
                 epoints.append(iteration)
@@ -458,8 +468,24 @@ class SSDTrainer:
 
         return tlosses, tpoints, elosses, emetrics, epoints, iteration
 
-    def train(self, parameters:Parameters):
+    def train(self, parameters:Parameters, name:str|None=None):
+        """
+        Train a network with the given parameters and save it (see save()).
+
+        Parameters
+        ----------
+        parameters : Parameters
+            Training parameters.
+        name : str, optional
+            Model name. The default is None: str() of the parameters.
+
+        Returns
+        -------
+        tuple
+            Plot data: train points, train losses, eval points, eval losses, eval metrics (Ex2: mAP, person AP).
+        """
         self.parameters = p = parameters
+        self.name = str(p) if name is None else name
         self._check_datasets()
         self._init_loaders()
         self._init_network()
@@ -506,9 +532,16 @@ class SSDTrainer:
     def save(self):
         model = {
             'model': self.network.state_dict(),
-            'labels': self.labels
+            'labels': self.labels,
+            'attribute': self.parameters.attribute,
+            'parameters': self.parameters.toDict(),
+            # provenance: base model of the transfer learning (None: ImageNet backbone), train split and its seed
+            'training': {
+                'basemodel': None if self.modelfile is None else Path(self.modelfile).name,
+                # plain float: numpy scalars are rejected by torch.load(weights_only=True)
+                'split': float(self.trainset.split) if hasattr(self.trainset, 'split') else None,
+                'seed': getattr(self.trainset, 'seed', None),
+                'duration': self.duration,
+            },
         }
-        p = self.parameters
-        name = f"{self.basepath.stem}_{p}"
-        modelpath = self.basepath.with_stem(name)
-        torch.save(model, modelpath)
+        torch.save(model, env.getModelPath(self.name))

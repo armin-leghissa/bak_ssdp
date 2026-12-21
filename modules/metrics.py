@@ -198,5 +198,5 @@ class DetectionMetrics(nn.Module):
         ap = averagePrecision(member & hit_c, member & ~hit_c, self.ngt, self.points)
         has = (self.ngt > 0).double()
         mAP = (ap * has).sum() / has.sum().clamp(min=1)
-        pap = averagePrecision(valid & hit_p, valid & ~hit_p, self.ngt.sum(), self.points)
-        return t.stack([mAP, pap]).float(), ap.float()
+        pAP = averagePrecision(valid & hit_p, valid & ~hit_p, self.ngt.sum(), self.points)
+        return t.stack([mAP, pAP]).float(), ap.float()

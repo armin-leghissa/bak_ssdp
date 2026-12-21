@@ -9,6 +9,7 @@ This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 import env
 
 from detectors.ssd import SSDDetector
+from detectors.factory import modelAttribute
 from data.pdestre import PDESTREImg, M, L, A
 from modules import transforms as TT
 from modules import containers as C
@@ -19,7 +20,7 @@ from util.timing import PTimer
 
 from torch import device
 
-# trained model variants: snapshot names, i.e. str() of the training Parameters (see SSDTrainer.save()).
+# trained model variants: model names, by default str() of the training Parameters (see SSDTrainer.train()).
 variants=(
     'f_accessories_e3-b32-l3m3-w1m2',
     'f_body_e3-b32-l3m3-w1m2',
@@ -28,10 +29,9 @@ variants=(
 )
 
 variant = variants[1]
-# the attribute is part of the snapshot name: '<mode>_<attribute>_e..-b..-l..-w..'
-attrib = A.index(variant.split('_')[1])
+model = env.getModelPath(variant)
+attrib = A.index(modelAttribute(model))
 labels = L.labels(attrib)
-model = env.getSSDPPath(variant)
 
 # special preprocessor for ssd data (supports tuple of tensors).
 # NOTE: no normalization here, the detector normalizes its input.

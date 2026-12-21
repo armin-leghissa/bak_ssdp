@@ -23,14 +23,14 @@ import env
 
 from data.pdestre import PDESTREImg, M, A
 from modules import transforms as TT
-from detectors.factory import createSSD, Learning
+from detectors.factory import createSSD, Learning, modelAttribute
 from modules import decoding as D
 from modules import metrics as MT
 from detectors import config, defaultboxes
 from util.visual import plotValues
 
 
-# trained model variants: snapshot names, i.e. str() of the training Parameters (see SSDTrainer.save()).
+# trained model variants: model names, by default str() of the training Parameters (see SSDTrainer.train()).
 variants=(
     'f_gender_e3-b32-l3m3-w1m2',
     'f_body_e3-b32-l3m3-w1m2',
@@ -74,9 +74,9 @@ class Candidate:
     """A trained model with its label selection and metrics (AP protocol, PR curves)."""
     def __init__(self, variant:str, capacity:int):
         self.name = variant
-        # the attribute is part of the snapshot name: '<mode>_<attribute>_e..-b..-l..-w..'
-        self.attribute = variant.split('_')[1]
-        self.network, labels = createSSD(Learning.Inference, path=env.getSSDPPath(variant))
+        path = env.getModelPath(variant)
+        self.attribute = modelAttribute(path)
+        self.network, labels = createSSD(Learning.Inference, path=path)
         classes = len(labels)
         self.network.cuda().eval()
         self.preprocess = TT.SSDEvalPP(getlabels=A.index(self.attribute))
@@ -257,10 +257,10 @@ def main():
     candidates = evaluate()
     table(candidates)
     #table(candidates, latex=True)
-    plotPR(candidates)
-    #plotPR(candidates, person=True)
-    plotF1(candidates)
-    #plotF1(candidates, person=True)
+    plotPR(candidates, path=env.getPlotPath('attribute_PR', env.PLOT_METRIC))
+    plotPR(candidates, person=True, path=env.getPlotPath('person_PR', env.PLOT_METRIC))
+    plotF1(candidates, path=env.getPlotPath('attribute_F1', env.PLOT_METRIC))
+    plotF1(candidates, person=True, path=env.getPlotPath('person_F1', env.PLOT_METRIC))
 
 
 if __name__=="__main__":

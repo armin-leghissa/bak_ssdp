@@ -29,7 +29,7 @@ from modules import transforms as TT
 from modules import decoding as D
 from modules import metrics as MT
 from detectors import config, defaultboxes
-from detectors.factory import createSSD, Learning
+from detectors.factory import createSSD, Learning, modelAttribute
 from experiments.ssdpMetrics import variants, loadTestset, EVAL_NMS, SEED, BATCHSIZE
 
 
@@ -41,9 +41,9 @@ class Candidate:
     """A trained model: own metric and the detections and ground truth in COCO format."""
     def __init__(self, variant:str, capacity:int):
         self.name = variant
-        # the attribute is part of the snapshot name: '<mode>_<attribute>_e..-b..-l..-w..'
-        self.attribute = variant.split('_')[1]
-        self.network, self.labels = createSSD(Learning.Inference, path=env.getSSDPPath(variant))
+        path = env.getModelPath(variant)
+        self.attribute = modelAttribute(path)
+        self.network, self.labels = createSSD(Learning.Inference, path=path)
         self.network.cuda().eval()
         self.preprocess = TT.SSDEvalPP(getlabels=A.index(self.attribute))
         self.decode = D.BBoxDecode(defaultboxes.xywh(**config.SSD300_PDESTRE)).cuda()
@@ -115,8 +115,8 @@ class Candidate:
 
         p = precisions[0]
         ap = np.where((p > -1).all(0), p.mean(0), np.nan)
-        pap = precisions[1][:, 0].mean()
-        return float(np.nanmean(ap)), float(pap), ap
+        pAP = precisions[1][:, 0].mean()
+        return float(np.nanmean(ap)), float(pAP), ap
 
 
 def evaluate(variants=variants, seed:int=SEED):

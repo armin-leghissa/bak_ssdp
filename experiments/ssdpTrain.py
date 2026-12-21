@@ -115,18 +115,27 @@ params = [
 ]
 
 trainer = SSDTrainer(
-    basepath    = env.SSDP301,
     trainset    = dtrain,
     testset     = dtest,
     #granularity = (20, 100),
 )
 
-def trainTest(params=params[0]):
-    xs, tlosses, epoints, elosses, emetrics = trainer.train(params)
+def trainTest(params=params[0], name:str|None=None):
+    """
+    Train one model and plot its curves.
+
+    Parameters
+    ----------
+    params : Parameters, optional
+        Training parameters. The default is params[0].
+    name : str, optional
+        Name of the model (ssdp301_<name>.pt) and the plot (<name>.pdf). The default is None: str() of the parameters.
+    """
+    xs, tlosses, epoints, elosses, emetrics = trainer.train(params, name)
 
     # final evaluation values: median of the last 3 evaluations (robust against one outlier, unbiased)
     eloss = np.median(elosses[-3:])
-    mAP, pap = np.median(emetrics[-3:], axis=0)
+    mAP, pAP = np.median(emetrics[-3:], axis=0)
     p = trainer.parameters
 
     plotValues(
@@ -139,12 +148,13 @@ def trainTest(params=params[0]):
         ylim=(1.5,5),
         y2=[
             ((epoints, emetrics[:, 0]), f'mAP={mAP:.2f}'),
-            ((epoints, emetrics[:, 1]), f'pAP={pap:.2f}'),
+            ((epoints, emetrics[:, 1]), f'pAP={pAP:.2f}'),
         ],
         y2lab='AP@0.5',
         y2lim=(0, 1),
         tabular=True,
-        path=env.PLOT_ATTR/f"{p}.pdf",
+        legend='center right',
+        path=env.getPlotPath(trainer.name),
         # non-blocking: the plot window opens in its own process, the next training run continues.
         block=False,
     )
