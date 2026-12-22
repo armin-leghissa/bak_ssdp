@@ -27,10 +27,11 @@ DATA_TRAFFIC=DATA/"TestTraffic"
 DATA_SSD300=DATA/"TestSSD300"
 DATA_PDESTRE=DATA/"P-DESTRE"
 
-# plot locations
-PLOT_BASE=HOME/"Nextcloud/uni/diplom/arbeit/gfx"
-PLOT_ATTR=PLOT_BASE/"attr"
+# plot locations (gitignored), figures of the thesis are copied from there to arbeit/gfx manually
+PLOT_BASE=Path(__file__).resolve().parent/"plots"
+PLOT_TRAINING=PLOT_BASE/"training"
 PLOT_METRIC=PLOT_BASE/"metric"
+PLOT_STATISTIC=PLOT_BASE/"statistic"
 
 
 def getModelPath(name:object) -> Path:
@@ -49,7 +50,7 @@ def getModelPath(name:object) -> Path:
     """
     return MODELPATH/f"{SSDP301.stem}_{name}{SSDP301.suffix}"
 
-def getPlotPath(name:object, folder:Path=PLOT_ATTR, suffix:str='.pdf') -> Path:
+def getPlotPath(name:object, folder:Path=PLOT_TRAINING, suffix:str='.pdf') -> Path:
     """
     Path of a plot file.
 
@@ -58,13 +59,15 @@ def getPlotPath(name:object, folder:Path=PLOT_ATTR, suffix:str='.pdf') -> Path:
     name : str or Parameters
         Plot name, e.g. the training Parameters (their str()) or a metric name such as 'attribute_PR'.
     folder : Path, optional
-        Plot location. The default is PLOT_ATTR (training curves), e.g. PLOT_METRIC for metric plots.
+        Plot location. The default is PLOT_TRAINING (training curves), e.g. PLOT_METRIC for metric plots,
+        PLOT_STATISTIC for dataset statistics.
     suffix : str, optional
         File type. The default is '.pdf'.
 
     Returns
     -------
     Path
-        <folder>/<name><suffix>
+        <folder>/<name><suffix>, the folder is created if missing.
     """
+    folder.mkdir(parents=True, exist_ok=True)
     return folder/f"{name}{suffix}"

@@ -2,7 +2,7 @@
 Created on Fri Jun 10 17:52:46 2022
 @author: armin
 
-Statistics for the P-DESTRE dataset.
+Statistics for the P-DESTRE dataset. The charts are saved to env.PLOT_STATISTIC.
 This file is part of the project SSD300P, based on NVIDIA's SSD300v1.1
 """
 
@@ -36,6 +36,10 @@ def getSeries(attrib, sort=True, normalize=True):
     if normalize: series/=data.shape[0]/100
     return series
 
+def savePlot(name):
+    """Save the current figure as env.PLOT_STATISTIC/<name>.pdf."""
+    plt.savefig(env.getPlotPath(name, env.PLOT_STATISTIC), bbox_inches='tight', pad_inches=0.0)
+
 def mkPct(labels):
     n = 0
     def mpct(pct):
@@ -58,6 +62,7 @@ def pieCharts():
             wedgeprops={'linewidth': 1.0, 'edgecolor': 'white'},
             figsize=(6,6))
         plt.tight_layout(pad=0)
+        savePlot(f"{attrib}_pie")
         plt.show()
 
 def printWeights(name, weights):
@@ -78,7 +83,8 @@ def barCharts():
         # printWeights("isns", 1/np.sqrt(series))
         # printWeights("xn", series.sum()/series)
         printWeights("xNn", series.sum()/(series.size*series))
-        ax = seriesn.plot(kind='bar', rot=-30, zorder=3)
+        _, ax = plt.subplots()
+        seriesn.plot(kind='bar', rot=-30, zorder=3, ax=ax)
         ax.set_title(f"Attribute '{attrib}'")
         ax.set_ylabel("Frequency [%]")
         # add abs values to bars
@@ -88,6 +94,7 @@ def barCharts():
             x = rect.get_x()
             ax.text(x+w/2, h, val, ha='center', va='bottom')
         ax.grid()
+        savePlot(attrib)
         plt.show()
 
 def description():
