@@ -27,7 +27,7 @@ DATA_TRAFFIC=DATA/"TestTraffic"
 DATA_SSD300=DATA/"TestSSD300"
 DATA_PDESTRE=DATA/"P-DESTRE"
 
-# plot locations (gitignored), figures of the thesis are copied from there to arbeit/gfx manually
+# plot locations (versioned, in git-lfs), figures of the thesis are copied from there to arbeit/gfx manually
 PLOT_BASE=Path(__file__).resolve().parent/"plots"
 PLOT_TRAINING=PLOT_BASE/"training"
 PLOT_METRIC=PLOT_BASE/"metric"
